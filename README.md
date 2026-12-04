@@ -4,6 +4,28 @@ Consola de moderación de Kick con reglas en lenguaje natural y Jev mediante Ver
 
 La UI usa las primitivas de [UI SDK de Vercel Labs](https://ui-sdk.dev/docs/react/components) y componentes locales con tokens de shadcn en `app/ui/`. Los paquetes beta están fijados en el archivo de dependencias.
 
+## La consola en acción
+
+Las capturas muestran una sesión de demostración con un canal, mensajes y métricas ficticios.
+
+### Moderación
+
+El feed muestra las respuestas en contexto, los distintivos del chat y el resultado de cada decisión. Las gráficas resumen la actividad y las infracciones de la sesión.
+
+![Feed de moderación con respuestas, distintivos, resultados y gráficas de actividad](docs/capturas/moderacion.jpg)
+
+### Reglas en lenguaje natural
+
+Escribe la regla como se la explicarías a tu equipo y elige qué hacer si se incumple.
+
+![Editor de una regla en español con el menú de acciones abierto](docs/capturas/reglas.jpg)
+
+### Cola de revisión
+
+Abre una decisión para consultar el mensaje, la regla aplicada y la confianza antes de aprobarla o rechazarla.
+
+![Detalle de una propuesta de baneo pendiente de aprobación](docs/capturas/revision.jpg)
+
 ## Abrir el proyecto
 
 Necesitas Node.js 22.15+ y npm. Para abrir la consola local:
