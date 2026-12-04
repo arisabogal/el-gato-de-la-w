@@ -862,6 +862,38 @@ blockquote {
   display: grid;
   gap: 10px;
 }
+.moderator-panel {
+  margin-top: 16px;
+}
+.moderator-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.moderator-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.moderator-list li > span {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.moderator-list strong {
+  font-size: 13px;
+}
+.moderator-list small {
+  color: var(--muted);
+}
+.moderator-form label {
+  display: grid;
+  gap: 7px;
+}
 .rule-action-trigger {
   min-inline-size: min(182px, 100%);
 }

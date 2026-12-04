@@ -126,6 +126,11 @@ export type Session = {
   channels: { id: string; role: string }[];
   demo: boolean;
 };
+export type ModeratorTeam = {
+  managed: { email: string; active: boolean }[];
+  configured: { name: string; email: string | null }[];
+  workosReady: boolean;
+};
 export type Send = <R = Record<string, unknown>>(
   path: string,
   body: unknown,
@@ -274,6 +279,14 @@ export const readableError = (code: string, t: T) =>
     owner_required: t(
       "Se requiere el rol de propietario.",
       "Owner access is required.",
+    ),
+    workos_required: t(
+      "Configura WorkOS para autorizar moderadores desde aquí.",
+      "Configure WorkOS to authorize moderators here.",
+    ),
+    moderator_configured: t(
+      "Este correo ya tiene acceso por la configuración del servidor.",
+      "This email already has access through the server configuration.",
     ),
     read_only: t("Tu acceso es de solo lectura.", "Your access is read-only."),
   })[code] || code.replaceAll("_", " ");

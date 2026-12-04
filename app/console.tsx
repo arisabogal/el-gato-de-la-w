@@ -29,6 +29,7 @@ import {
   Decision,
   Lang,
   readableError,
+  ModeratorTeam,
   Send,
   Session,
   State,
@@ -47,6 +48,7 @@ import {
 } from "./visuals";
 import { Config, Rules } from "./forms";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
+import { Moderators } from "./moderators";
 import {
   Popover,
   PopoverClose,
@@ -536,15 +538,22 @@ export default function Console({ view }: { view: View }) {
       if (n === mounted.current && current.current === channel) S(d);
     } catch (e) {
       if (current.current === channel) {
-        if ((e as Error).message === "sign_in") {
+        const reason = (e as Error).message;
+        if (reason === "sign_in") {
           C("");
           S(null);
           Sess(null);
+          D(null);
           Login(true);
-        } else E((e as Error).message);
+        } else if (reason === "channel_access") {
+          C("");
+          S(null);
+          D(null);
+          void init();
+        } else E(reason);
       }
     }
-  }, [channel, range]);
+  }, [channel, range, init]);
   useEffect(() => {
     if (!channel) return;
     void refresh();
@@ -588,6 +597,18 @@ export default function Console({ view }: { view: View }) {
       throw e;
     }
   };
+  const loadModerators = useCallback(
+    () => api<ModeratorTeam>("/api/ch/" + channel + "/moderators"),
+    [channel],
+  );
+  const changeModerator = useCallback(
+    (operation: "authorize" | "revoke", email: string) =>
+      api<ModeratorTeam>("/api/ch/" + channel + "/moderators", {
+        operation,
+        email,
+      }),
+    [channel],
+  );
   const selectLanguage = (l: Lang) => {
     L(l);
     localStorage.setItem("gato-lang", l);
@@ -983,7 +1004,17 @@ export default function Console({ view }: { view: View }) {
             <Rules key={ch.id} s={s} t={t} send={send} canEdit={canEdit} />
           )}
           {view === "settings" && (
-            <Config key={ch.id} s={s} t={t} send={send} canEdit={canEdit} />
+            <>
+              <Config key={ch.id} s={s} t={t} send={send} canEdit={canEdit} />
+              {canEdit && channel === ch.id && (
+                <Moderators
+                  key={ch.id}
+                  load={loadModerators}
+                  change={changeModerator}
+                  t={t}
+                />
+              )}
+            </>
           )}
         </div>
       </main>
