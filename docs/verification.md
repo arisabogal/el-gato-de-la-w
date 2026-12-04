@@ -6,6 +6,10 @@ The December 4 revision passed the production Next.js build and 27 automated con
 
 The UI SDK update built the Next.js export and the Docker image and passed the 27 existing checks. Browser extension verification on the connected console covered channel and language menus, filter popover with a nested select, chart ranges, Escape and focus restoration, rule save and cancellation, destructive confirmation with a temporary local rule, and navigation at a 390 px viewport.
 
+## Neon storage check
+
+A new Development database on Neon PostgreSQL 18 accepted the direct connection with TLS certificate verification. The application initialized the schema, then a local production-mode process returned HTTP 200 on `/readyz` with its worker connected. Operator login and an isolated workspace loaded successfully with live processing disabled and zero chat messages. The temporary operator session and workspace were removed after the check.
+
 ## Historical engineering results
 
 Verified locally on December 2, 2026 using Node 24.22.2 on macOS arm64. All chat, identity, grant and external-action test fixtures were synthetic.

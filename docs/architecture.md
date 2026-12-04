@@ -11,7 +11,7 @@
 
 ## Infrastructure choices
 
-Next.js exports the bilingual React/TypeScript console as static assets. A persistent Node service hosts HTTP, SSE and three independent loops for inference, actions and housekeeping. The production store is PostgreSQL. Web and workers can be separate processes. The default local store is a disk-backed PGlite database using the same schema, queries and transaction API. It runs inside a single process. The production adapter uses connection pooling and database locks across processes.
+Next.js exports the bilingual React/TypeScript console as static assets. A persistent Node service hosts HTTP, SSE and three independent loops for inference, actions and housekeeping. The reference production store is PostgreSQL on Neon over a direct TLS connection. Web and workers can be separate processes. The default local store is a disk-backed PGlite database using the same schema, queries and transaction API. It runs inside a single process. The production adapter uses connection pooling and database locks across processes.
 
 PostgreSQL holds policies, tenant membership sessions, inboxes, pending actions, rate reservations, usage and feedback. A single transaction can commit a classification and its pending consequence, or a policy change and stale-action invalidation. Using one state store avoids cross-store coordination between Convex, a queue and a rate-limit service. Dedicated workers own subsecond collection windows and network dispatch. The reference deployment serves the console and API together from the Docker service. A Vercel Function relays authenticated typed requests to AI Gateway with runtime OIDC. Redis and Convex are unnecessary for this implementation.
 

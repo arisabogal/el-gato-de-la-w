@@ -29,7 +29,7 @@ Abre [El Gato de la W](http://localhost:4317). La instalación local vacía usa 
 - [Acuerdo y manejo de datos](docs/api-and-privacy.md)
 - [Arquitectura](docs/architecture.md)
 
-La instalación de referencia usa un servicio Docker siempre activo y PostgreSQL administrado. `render.yaml` define ambos. `deploy/vercel-jev` contiene la función de Vercel que obtiene OIDC en cada ejecución para llegar a AI Gateway. Consulta la guía para configurarlos en tus propias cuentas.
+La instalación de referencia usa un servicio Docker siempre activo y PostgreSQL administrado en Neon. `render.yaml` define el servicio. Provisiona Neon en Vercel Marketplace y configura su conexión directa como `DATABASE_URL` en Docker. `deploy/vercel-jev` contiene la función de Vercel que obtiene OIDC en cada ejecución para llegar a AI Gateway. Consulta la guía para configurarlos en tus propias cuentas.
 
 ## Comprobaciones
 

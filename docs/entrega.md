@@ -4,12 +4,14 @@ Si vas a delegar la instalación, comparte [INSTALACION-PARA-AGENTES.md](../INST
 
 El código incluye la consola, la conexión OAuth a Kick, la cola PostgreSQL, el ciclo automático de transmisiones y el adaptador Jev. El equipo aporta una aplicación de Kick, sus cuentas de infraestructura, las reglas del canal y la autorización de Kick para el tratamiento por terceros.
 
-## 1. Crear el servicio y PostgreSQL
+## 1. Crear Neon y el servicio Docker
 
 1. Usa esta carpeta como raíz del repositorio que el equipo vinculará al despliegue. Guarda los secretos solo en los gestores de infraestructura. Usa Node 22.15+ para `npm ci`, `npm run build` y `npm test`.
 2. En una terminal privada ejecuta `node scripts/operator.mjs responsable canal-prueba owner`. Guarda la clave de operador en un gestor de secretos. Copia el objeto de configuración que devuelve a la variable `OPERATORS`, dentro de un arreglo JSON. Crea claves individuales para otros miembros y usa `moderator` o `viewer` cuando corresponda. El ID `canal-prueba` es interno y puede cambiarse para otro canal.
-3. Crea un Blueprint de Render a partir de `render.yaml`. Este crea un servicio Docker siempre encendido y un PostgreSQL privado vinculado mediante `DATABASE_URL`. Revisa el costo antes de crear ambos. Render genera `CREDENTIAL_KEY`, que debe conservarse para descifrar las credenciales OAuth existentes. Render aporta la URL del servicio. Si usas un dominio propio, configura `APP_ORIGIN` con su origen HTTPS exacto.
-4. Comprueba `/healthz` y `/readyz` en el servicio y entra con tu clave de operador. Las rutas `/reglas/`, `/revision/` y `/configuracion/` deben funcionar también al recargar. Puedes usar otro host Docker con el mismo contrato de variables. En ese caso genera `CREDENTIAL_KEY` con `openssl rand -base64 32` y configura PostgreSQL con TLS.
+3. Desde el equipo de Vercel autorizado, reutiliza un recurso **Neon** de este proyecto o crea uno en [Vercel Marketplace](https://vercel.com/marketplace/neon/neon). Elige una región cercana al servicio Docker. La configuración de referencia usa Oregon para el servicio y `pdx1` para Neon. La app administra su propia autenticación y el feed reactivo, así que deja Neon Auth y Neon Realtime apagados.
+4. En el secreto `DATABASE_URL` del servicio Docker, usa la URL directa y cifrada de Neon. La integración de Vercel la entrega como `DATABASE_URL_UNPOOLED`. La URL que la integración llama `DATABASE_URL` usa PgBouncer. La conexión directa funciona con el pool de `pg` que la app ya mantiene. La migración se aplica al arrancar. [Integración administrada de Neon](https://neon.com/docs/guides/vercel-managed-integration) · [Conexión segura](https://neon.com/docs/connect/connect-securely)
+5. Crea el servicio con el Blueprint `render.yaml`. Render solicitará `DATABASE_URL` y `OPERATORS`, y genera `CREDENTIAL_KEY` si no existe. Conserva la clave de cifrado para descifrar grants OAuth existentes. Si ya existe un servicio, configura la URL manualmente en su entorno y conserva la base anterior hasta cerrar el plan de migración. Render aporta la URL del servicio. Para un dominio propio configura `APP_ORIGIN` con su origen HTTPS exacto.
+6. Comprueba `/healthz` y `/readyz`, entra con tu clave y recarga `/reglas/`, `/revision/` y `/configuracion/`. Puedes usar otro host Docker con el mismo contrato de variables. Si vas a recuperar datos existentes, revisa qué registros del canal puede almacenar Neon según los permisos de Kick, respalda el origen y valida la restauración en un entorno aislado antes de cambiar `DATABASE_URL`.
 
 ## 2. Vincular la app de Kick
 
@@ -31,7 +33,7 @@ En este punto puedes comprobar la conexión OAuth. `ENABLE_LIVE` queda apagado y
 3. Mantén `GATEWAY_RELAY_ENABLED` apagado hasta completar la siguiente sección. Habilita el acceso de ese equipo a Jev en AI Gateway y revisa presupuesto, cuotas y retención. La función usa el token OIDC de cada solicitud de Vercel. El worker permanece en Docker y no requiere pegar ni renovar un JWT de desarrollo.
 4. Permite que el worker llegue a `/api/jev`. La ruta tiene su propio secreto. Si la protección de despliegues de Vercel intercepta esa petición, configura un dominio de producción alcanzable por el worker y conserva el secreto del relay. El `HEAD` autenticado comprueba la ruta y la presencia del OIDC antes de activar el canal, sin consumir inferencias.
 
-El frontend Next.js se sirve junto a Express desde el contenedor. La cola y los límites compartidos viven en PostgreSQL. Esta topología mantiene el webhook, SSE y el worker fuera del ciclo de ejecución de una función. No requiere Convex, Redis ni un proveedor de colas adicional.
+El frontend Next.js se sirve junto a Express desde el contenedor. La cola y los límites compartidos viven en PostgreSQL administrado por Neon. El worker consulta la base también entre directos. Revisa el consumo de cómputo antes de elegir el plan de producción. Esta topología mantiene el webhook, SSE y el worker fuera del ciclo de ejecución de una función. No requiere Convex, Redis ni un proveedor de colas adicional.
 
 ## 4. Activar solo después de la autorización
 
