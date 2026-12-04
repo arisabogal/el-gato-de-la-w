@@ -63,6 +63,7 @@ export type Channel = {
   approved: boolean;
   settings: Settings;
   kickReady: boolean;
+  kickModeration: boolean;
   gatewayOidc: "available" | "missing" | "expired";
   lastEvent: number | null;
 };
@@ -201,6 +202,34 @@ export const readableError = (code: string, t: T) =>
       "Configura las credenciales de Kick en el servidor para conectar.",
       "Configure Kick credentials on the server to connect.",
     ),
+    oauth_state: t(
+      "La solicitud de Kick venció o se abrió en otra sesión. Inicia la conexión de nuevo.",
+      "The Kick request expired or was opened in another session. Start the connection again.",
+    ),
+    kick_consent_denied: t(
+      "Cancelaste la autorización en Kick. Puedes volver a intentarlo.",
+      "You canceled authorization in Kick. You can try again.",
+    ),
+    kick_grant_incomplete: t(
+      "Kick no concedió todos los permisos solicitados. Revisa la autorización e inténtalo de nuevo.",
+      "Kick did not grant all requested permissions. Review the authorization and try again.",
+    ),
+    channel_identity: t(
+      "Kick no devolvió el canal esperado. Usa la cuenta propietaria de ese canal.",
+      "Kick did not return the expected channel. Use that channel’s broadcaster account.",
+    ),
+    kick_channel_conflict: t(
+      "Este canal ya está vinculado a otro espacio de trabajo.",
+      "This Kick channel is already linked to another workspace.",
+    ),
+    kick_authorization_failed: t(
+      "No pudimos completar la conexión con Kick. Intenta de nuevo.",
+      "We could not finish connecting to Kick. Try again.",
+    ),
+    reconnect_with_actions: t(
+      "Autoriza los permisos de moderación desde Configuración.",
+      "Authorize moderation permissions in Settings.",
+    ),
     policy_conflict: t(
       "Las reglas cambiaron. Vuelve a abrir el editor.",
       "Policies changed. Reopen the editor.",
@@ -214,6 +243,22 @@ export const readableError = (code: string, t: T) =>
       "The evaluation expired or the provider was unavailable.",
     ),
     invalid_login: t("La clave de acceso no es válida.", "Invalid access key."),
+    workos_denied: t(
+      "Esta cuenta no tiene acceso al panel. Pídele acceso al responsable de tu canal.",
+      "This account cannot access the dashboard. Ask your channel owner for access.",
+    ),
+    workos_expired: t(
+      "El enlace de acceso venció. Inicia sesión de nuevo.",
+      "The sign-in request expired. Please try again.",
+    ),
+    workos_unavailable: t(
+      "No pudimos completar el acceso con WorkOS. Intenta de nuevo.",
+      "We could not complete WorkOS sign-in. Try again.",
+    ),
+    sign_in_unavailable: t(
+      "No se pudieron cargar las opciones de acceso. Recarga la página.",
+      "Could not load sign-in options. Refresh the page.",
+    ),
     receipt_not_enabled: t(
       "La prueba de recepción no está habilitada en el servidor.",
       "The receipt test is disabled on the server.",

@@ -63,9 +63,9 @@ type View = "live" | "review" | "rules" | "settings";
 const views: View[] = ["live", "review", "rules", "settings"];
 const links: Record<View, string> = {
   live: "/",
-  review: "/revision",
-  rules: "/reglas",
-  settings: "/configuracion",
+  review: "/revision/",
+  rules: "/reglas/",
+  settings: "/configuracion/",
 };
 const icons = [Radio, Inbox, BookOpenCheck, Settings2];
 async function api<R>(path: string, body?: unknown): Promise<R> {
@@ -443,6 +443,10 @@ export default function Console({ view }: { view: View }) {
     [s, S] = useState<State | null>(null),
     [err, E] = useState(""),
     [login, Login] = useState(false),
+    [signInMethods, setSignInMethods] = useState<{
+      workos: boolean;
+      operatorKey: boolean;
+    } | null>(null),
     [key, K] = useState(""),
     [drawer, D] = useState<Decision | null>(null),
     [confirmBan, setConfirmBan] = useState(false),
@@ -469,11 +473,19 @@ export default function Console({ view }: { view: View }) {
     try {
       const session = await api<Session>("/api/session");
       Sess(session);
+      const returnedChannel = new URLSearchParams(location.search).get(
+        "channel",
+      );
+      const linked = session.channels.find(
+        (entry) => entry.id === returnedChannel,
+      );
+      if (linked) localStorage.setItem("gato-channel", linked.id);
       const previous =
         localStorage.getItem("gato-channel") ??
         localStorage.getItem("vigia-channel");
       C(
-        session.channels.find((c) => c.id === previous)?.id ||
+        linked?.id ||
+          session.channels.find((c) => c.id === previous)?.id ||
           session.channels.find((c) => session.demo && c.id === "canal-demo")
             ?.id ||
           session.channels[0]?.id ||
@@ -488,8 +500,29 @@ export default function Console({ view }: { view: View }) {
     const saved =
       localStorage.getItem("gato-lang") ?? localStorage.getItem("vigia-lang");
     L(saved === "en" ? "en" : "es");
+    const authError = new URLSearchParams(location.search).get("auth");
+    if (
+      authError === "workos_denied" ||
+      authError === "workos_expired" ||
+      authError === "workos_unavailable"
+    )
+      E(authError);
     init();
   }, [init]);
+  useEffect(() => {
+    if (!login) return;
+    let valid = true;
+    api<{ workos: boolean; operatorKey: boolean }>("/api/auth/options")
+      .then((methods) => {
+        if (valid) setSignInMethods(methods);
+      })
+      .catch(() => {
+        if (valid) E("sign_in_unavailable");
+      });
+    return () => {
+      valid = false;
+    };
+  }, [login]);
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -592,7 +625,20 @@ export default function Console({ view }: { view: View }) {
       <main className="loading">
         <Mark />
         <h1>El Gato de la W</h1>
-        {login ? (
+        {login && signInMethods?.workos && (
+          <Button
+            variant="default"
+            onClick={() =>
+              location.assign(
+                "/api/auth/workos/login?returnTo=" +
+                  encodeURIComponent(links[view]),
+              )
+            }
+          >
+            {t("Iniciar sesión con WorkOS", "Sign in with WorkOS")}
+          </Button>
+        )}
+        {login && signInMethods?.operatorKey && (
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -609,14 +655,30 @@ export default function Console({ view }: { view: View }) {
               {t("Clave de operador", "Operator key")}
               <Input type="password" required value={key} onValueChange={K} />
             </label>
-            <Button type="submit" variant="default">
+            <Button
+              type="submit"
+              variant={signInMethods.workos ? "outline" : "default"}
+            >
               {t("Entrar", "Sign in")}
             </Button>
           </form>
-        ) : (
-          <p>{t("Abriendo la consola…", "Opening console…")}</p>
         )}
-        {err && <p>{readableError(err, t)}</p>}
+        {!login && <p>{t("Abriendo la consola…", "Opening console…")}</p>}
+        {login && !signInMethods && !err && (
+          <p>{t("Cargando opciones de acceso…", "Loading sign-in options…")}</p>
+        )}
+        {login &&
+          signInMethods &&
+          !signInMethods.workos &&
+          !signInMethods.operatorKey && (
+            <p>
+              {t(
+                "No hay un método de acceso configurado.",
+                "No sign-in method is configured.",
+              )}
+            </p>
+          )}
+        {err && <p role="alert">{readableError(err, t)}</p>}
       </main>
     );
   const ch = s.channel,
@@ -743,8 +805,16 @@ export default function Console({ view }: { view: View }) {
               className="icon-btn"
               aria-label={t("Salir", "Sign out")}
               onClick={async () => {
-                await api("/api/logout", {});
-                location.reload();
+                try {
+                  const { redirect } = await api<{ redirect?: string }>(
+                    "/api/logout",
+                    {},
+                  );
+                  if (redirect) location.assign(redirect);
+                  else location.reload();
+                } catch (error) {
+                  E((error as Error).message);
+                }
               }}
             >
               <ArrowRight size={14} />
@@ -835,19 +905,31 @@ export default function Console({ view }: { view: View }) {
                 {status}
               </span>
               <div className="row-buttons">
-                {!ch.connected && (
+                {!ch.connected && canEdit && (
                   <Link className="small stream-link" href={links.settings}>
                     {t("Conectar Kick", "Connect Kick")}
                   </Link>
                 )}
-                {canEdit && ch.connected && ch.approved && !armed && (
-                  <Button
-                    className="primary"
-                    onClick={() => setActivating(true)}
-                  >
-                    {t("Activar moderación", "Enable moderation")}
-                  </Button>
-                )}
+                {canEdit &&
+                  ch.connected &&
+                  ch.approved &&
+                  !ch.kickModeration && (
+                    <Link className="small stream-link" href={links.settings}>
+                      {t("Completar permisos", "Complete permissions")}
+                    </Link>
+                  )}
+                {canEdit &&
+                  ch.connected &&
+                  ch.approved &&
+                  ch.kickModeration &&
+                  !armed && (
+                    <Button
+                      className="primary"
+                      onClick={() => setActivating(true)}
+                    >
+                      {t("Activar moderación", "Enable moderation")}
+                    </Button>
+                  )}
                 {armed && (ch.stopped ? canEdit : role !== "viewer") && (
                   <Button
                     className={"stop " + (ch.stopped ? "blocked" : "")}

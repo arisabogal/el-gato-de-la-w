@@ -5,8 +5,18 @@ import { startWorker } from "./worker.mjs";
 if (!process.env.APP_ORIGIN && process.env.RENDER_EXTERNAL_URL)
   process.env.APP_ORIGIN = new URL(process.env.RENDER_EXTERNAL_URL).origin;
 const local = isDemo();
-if (!local && (!operators().length || !process.env.APP_ORIGIN))
-  throw Error("Configure OPERATORS and APP_ORIGIN before starting.");
+if (
+  !local &&
+  (!process.env.APP_ORIGIN ||
+    !operators().some(
+      (operator) =>
+        Object.keys(operator.channels).length &&
+        (/^[a-fA-F0-9]{64}$/.test(operator.keyHash ?? "") ||
+          (process.env.WORKOS_CLIENT_ID?.trim() &&
+            (operator.workosEmail || operator.workosUserId))),
+    ))
+)
+  throw Error("Configure APP_ORIGIN and at least one operator sign-in method.");
 if (
   process.env.NODE_ENV === "production" &&
   (!process.env.DATABASE_URL || !process.env.APP_ORIGIN?.startsWith("https://"))

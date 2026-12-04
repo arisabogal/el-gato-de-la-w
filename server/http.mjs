@@ -23,25 +23,40 @@ import {
   reconcileLivestream,
   connect,
   disconnect,
-  unseal,
+  hasKickModeration,
   webhook,
 } from "./kick.mjs";
 import { review } from "./engine.mjs";
 import { streams } from "./stream.mjs";
 import { snapshot } from "./studio.mjs";
+import { workosCallbackPath, workosIdentity } from "./workos.mjs";
 const loopback = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+const workosCookie = "gato_workos_flow";
+const appPaths = new Set(["/", "/reglas/", "/revision/", "/configuracion/"]);
 export function operators() {
   return JSON.parse(process.env.OPERATORS || "[]");
 }
 export function isDemo() {
   return (
     process.env.NODE_ENV !== "production" &&
+    !process.env.WORKOS_CLIENT_ID?.trim() &&
     !operators().length &&
     process.env.ENABLE_LIVE !== "true" &&
     !process.env.KICK_CLIENT_ID &&
     !process.env.DATABASE_URL
   );
 }
+function workosOperator(id, email) {
+  const members = operators().filter(
+    (op) =>
+      (op.workosUserId || op.workosEmail) &&
+      (!op.workosUserId || op.workosUserId === id) &&
+      (!op.workosEmail || op.workosEmail.trim().toLowerCase() === email),
+  );
+  return members.length === 1 ? members[0] : null;
+}
+const hasOperatorKey = (operator) =>
+  /^[a-fA-F0-9]{64}$/.test(operator.keyHash ?? "");
 function sessionCookie(req) {
   const cookies = req.headers.cookie || "";
   const m =
@@ -52,10 +67,17 @@ function sessionCookie(req) {
 function owner(req) {
   if (req.role !== "owner") throw httpError(403, "owner_required");
 }
-export function application(db) {
+export function application(db, { identity = workosIdentity() } = {}) {
   const app = express(),
     cached = new Map(),
     attempts = new Map();
+  const secure =
+    process.env.NODE_ENV === "production" ||
+    process.env.APP_ORIGIN?.startsWith("https:");
+  const cookies = { httpOnly: true, sameSite: "lax", secure, path: "/" };
+  const flowCookies = { ...cookies, path: workosCallbackPath };
+  const localDemo = () => !identity && isDemo();
+  const loginFailure = (res, reason) => res.redirect(303, "/?auth=" + reason);
   app.disable("x-powered-by");
   app.use((req, res, next) => {
     res.set({
@@ -96,69 +118,184 @@ export function application(db) {
     }
     next();
   });
-  async function login(req, res, actor, memberships) {
+  async function login(res, actor, memberships, workos) {
     const key = randomBytes(32).toString("base64url");
-    await db.query("INSERT INTO login_session VALUES($1,$2,$3::jsonb,$4)", [
-      hash(key),
-      actor,
-      JSON.stringify(memberships),
-      now() + 8 * 3600000,
-    ]);
-    res.cookie("gato_session", key, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure:
-        process.env.NODE_ENV === "production" ||
-        process.env.APP_ORIGIN?.startsWith("https:"),
-      path: "/",
-    });
+    await db.query(
+      `INSERT INTO login_session(hash,actor,memberships,expiry,workos_subject,workos_email,workos_sid)
+       VALUES($1,$2,$3::jsonb,$4,$5,$6,$7)`,
+      [
+        hash(key),
+        actor,
+        JSON.stringify(memberships),
+        now() + 8 * 3600000,
+        workos?.id ?? null,
+        workos?.email ?? null,
+        workos?.sessionId ?? null,
+      ],
+    );
+    res.cookie("gato_session", key, cookies);
     return { hash: hash(key), actor, memberships };
   }
-  app.post("/api/login", async (req, res) => {
+  function throttleLogin(req) {
     const ip = req.socket.remoteAddress,
       ts = now();
     const hits = (attempts.get(ip) || []).filter((n) => n > ts - 60000);
     if (hits.length >= 10) throw httpError(429, "login_throttle");
     hits.push(ts);
     attempts.set(ip, hits);
+  }
+  async function activeSession(sessionHash) {
+    const session = await one(
+      db,
+      "SELECT * FROM login_session WHERE hash=$1 AND expiry>$2",
+      [sessionHash, now()],
+    );
+    if (!session || (localDemo() && !session.workos_subject)) return session;
+    const operator = session.workos_subject
+      ? identity && workosOperator(session.workos_subject, session.workos_email)
+      : operators().find(
+          (op) => op.name === session.actor && hasOperatorKey(op),
+        );
+    if (!operator || !Object.keys(operator.channels).length) return null;
+    return { ...session, actor: operator.name, memberships: operator.channels };
+  }
+  app.get("/api/auth/options", (req, res) =>
+    res.json({
+      workos: !!identity,
+      operatorKey: operators().some(hasOperatorKey),
+    }),
+  );
+  app.get("/api/auth/workos/login", async (req, res) => {
+    if (!identity) throw httpError(404, "missing");
+    throttleLogin(req);
+    const browser = randomBytes(32).toString("base64url");
+    const returnPath = appPaths.has(req.query.returnTo)
+      ? req.query.returnTo
+      : "/";
+    try {
+      const { url, state, codeVerifier } = await identity.authorize();
+      await db.query("INSERT INTO workos_login VALUES($1,$2,$3,$4,$5)", [
+        hash(state),
+        hash(browser),
+        codeVerifier,
+        returnPath,
+        now() + 600000,
+      ]);
+      res.cookie(workosCookie, browser, { ...flowCookies, maxAge: 600000 });
+      res.redirect(303, url);
+    } catch {
+      loginFailure(res, "workos_unavailable");
+    }
+  });
+  app.get(workosCallbackPath, async (req, res) => {
+    if (!identity) throw httpError(404, "missing");
+    const browser =
+      /(?:^|;\s*)gato_workos_flow=([a-zA-Z0-9_-]{43})(?:;|$)/.exec(
+        req.headers.cookie ?? "",
+      )?.[1];
+    const { state, code } = req.query;
+    if (
+      !browser ||
+      typeof state !== "string" ||
+      !/^[a-zA-Z0-9_-]{43}$/.test(state)
+    )
+      return loginFailure(res, "workos_expired");
+    const attempt = await one(
+      db,
+      `DELETE FROM workos_login WHERE state_hash=$1 AND browser_hash=$2 AND expiry>$3
+       RETURNING verifier, return_path`,
+      [hash(state), hash(browser), now()],
+    );
+    if (!attempt) return loginFailure(res, "workos_expired");
+    res.clearCookie(workosCookie, flowCookies);
+    if (typeof code !== "string" || !code || code.length > 2048)
+      return loginFailure(res, "workos_denied");
+    let user;
+    try {
+      user = await identity.identify(code, attempt.verifier);
+    } catch {
+      return loginFailure(res, "workos_unavailable");
+    }
+    if (!user) return loginFailure(res, "workos_denied");
+    const email = user.email.trim().toLowerCase();
+    const operator = workosOperator(user.id, email);
+    if (!operator || !Object.keys(operator.channels).length)
+      return loginFailure(res, "workos_denied");
+    const previous = sessionCookie(req);
+    if (previous)
+      await db.query("DELETE FROM login_session WHERE hash=$1", [previous]);
+    await login(res, operator.name, operator.channels, { ...user, email });
+    res.redirect(303, attempt.return_path);
+  });
+  app.post("/api/login", async (req, res) => {
+    throttleLogin(req);
     const { key } = z
       .object({ key: z.string().min(1).max(512) })
       .parse(req.body);
     const op = operators().find(
       (o) =>
-        o.keyHash?.length === 64 &&
-        timingSafeEqual(Buffer.from(hash(key)), Buffer.from(o.keyHash)),
+        hasOperatorKey(o) &&
+        timingSafeEqual(
+          Buffer.from(hash(key), "hex"),
+          Buffer.from(o.keyHash, "hex"),
+        ),
     );
     if (!op) throw httpError(401, "invalid_login");
-    await login(req, res, op.name, op.channels);
+    await login(res, op.name, op.channels);
     res.json({ ok: true });
   });
+  app.get("/api/kick/callback", async (req, res) => {
+    const result = new URLSearchParams();
+    const session = await activeSession(sessionCookie(req));
+    const { state, code, error } = req.query;
+    if (!session) result.set("kick", "oauth_state");
+    else {
+      try {
+        const channel = await callback(
+          db,
+          session,
+          typeof state === "string" ? state : "",
+          code,
+          error,
+        );
+        result.set("kick", "connected");
+        result.set("channel", channel);
+      } catch (cause) {
+        const publicCodes = [
+          "oauth_state",
+          "kick_consent_denied",
+          "kick_grant_incomplete",
+          "channel_identity",
+          "kick_channel_conflict",
+        ];
+        result.set(
+          "kick",
+          publicCodes.includes(cause.code)
+            ? cause.code
+            : "kick_authorization_failed",
+        );
+        if (cause.channelId) result.set("channel", cause.channelId);
+      }
+    }
+    res.redirect(303, "/configuracion/?" + result);
+  });
   app.use("/api", async (req, res, next) => {
-    let sess = await one(
-      db,
-      "SELECT * FROM login_session WHERE hash=$1 AND expiry>$2",
-      [sessionCookie(req), now()],
-    );
+    let sess = await activeSession(sessionCookie(req));
     if (
       !sess &&
-      isDemo() &&
+      localDemo() &&
       loopback.test(req.headers.host || "") &&
       ["::1", "127.0.0.1", "::ffff:127.0.0.1"].includes(
         req.socket.remoteAddress,
       ) &&
       req.path === "/session"
     ) {
-      sess = await login(req, res, "Operador local", {
+      sess = await login(res, "Operador local", {
         "canal-demo": "owner",
         studio: "owner",
       });
     }
     if (!sess) throw httpError(401, "sign_in");
-    if (!isDemo()) {
-      const op = operators().find((o) => o.name === sess.actor);
-      if (!op) throw httpError(401, "sign_in");
-      sess.memberships = op.channels;
-    }
     req.session = sess;
     next();
   });
@@ -169,25 +306,18 @@ export function application(db) {
         id,
         role,
       })),
-      demo: isDemo(),
+      demo: localDemo(),
     }),
   );
   app.post("/api/logout", async (req, res) => {
     await db.query("DELETE FROM login_session WHERE hash=$1", [
       req.session.hash,
     ]);
-    res.clearCookie("gato_session");
-    res.clearCookie("vigia");
-    res.json({ ok: true });
-  });
-  app.get("/api/kick/callback", async (req, res) => {
-    await callback(
-      db,
-      req.session,
-      String(req.query.state || ""),
-      String(req.query.code || ""),
-    );
-    res.redirect("/configuracion/");
+    res.clearCookie("gato_session", cookies);
+    res.clearCookie("vigia", cookies);
+    const redirect =
+      req.session.workos_sid && identity?.logoutUrl(req.session.workos_sid);
+    res.json({ ok: true, ...(redirect ? { redirect } : {}) });
   });
   app.use("/api/ch/:id", async (req, res, next) => {
     const id = req.params.id;
@@ -207,17 +337,11 @@ export function application(db) {
   app.get(
     route + "/events",
     streams(db, async (client, id) => {
-      const sess = await one(
-        db,
-        "SELECT actor,memberships FROM login_session WHERE hash=$1 AND expiry>$2",
-        [client.session.hash, now()],
+      const session = await activeSession(client.session.hash);
+      return (
+        session &&
+        ["owner", "moderator", "viewer"].includes(session.memberships[id])
       );
-      const member =
-        sess &&
-        (isDemo()
-          ? sess.memberships
-          : operators().find((op) => op.name === sess.actor)?.channels);
-      return member && ["owner", "moderator", "viewer"].includes(member[id]);
     }),
   );
   app.get(route + "/state", async (req, res) => {
@@ -481,12 +605,7 @@ export function application(db) {
       if (!current.vault) throw httpError(409, "kick_disconnected");
       if (current.receipt_until)
         throw httpError(409, "receipt_already_pending");
-      const scope = unseal(current.vault).scope.split(" ");
-      if (
-        !["moderation:ban", "moderation:chat_message:manage"].every(
-          (permission) => scope.includes(permission),
-        )
-      )
+      if (!hasKickModeration(current))
         throw httpError(409, "reconnect_with_actions");
       if (current.mode !== "autonomous")
         await tx.query(

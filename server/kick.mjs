@@ -27,6 +27,8 @@ import { enqueue } from "./queue.mjs";
 
 const api = "https://api.kick.com/public/v1",
   oauth = "https://id.kick.com/oauth";
+const connectionScopes = ["channel:read", "events:subscribe"];
+const moderationScopes = ["moderation:chat_message:manage", "moderation:ban"];
 const key = () => {
   const k = Buffer.from(process.env.CREDENTIAL_KEY || "", "base64");
   if (k.length !== 32) throw httpError(503, "credential_key_missing");
@@ -112,22 +114,37 @@ export function kickCredentialsConfigured() {
     Buffer.from(vaultKey || "", "base64").length === 32,
   );
 }
+export function hasKickModeration(ch) {
+  if (!ch.vault) return false;
+  try {
+    const scopes = unseal(ch.vault).scope.split(/\s+/);
+    return moderationScopes.every((scope) => scopes.includes(scope));
+  } catch {
+    return false;
+  }
+}
 export async function connect(db, ch, sessionHash, actions) {
   if (!kickCredentialsConfigured()) throw httpError(503, "kick_not_configured");
   key();
   const state = randomBytes(32).toString("base64url"),
     verifier = randomBytes(48).toString("base64url");
-  const scopes =
-    "channel:read events:subscribe" +
-    (actions ? " moderation:chat_message:manage moderation:ban" : "");
-  await db.query("INSERT INTO oauth VALUES($1,$2,$3,$4,$5,$6)", [
-    state,
-    sessionHash,
-    ch.id,
-    seal(verifier),
-    scopes,
-    now() + 600000,
-  ]);
+  const scopes = [
+    ...connectionScopes,
+    ...(actions || hasKickModeration(ch) ? moderationScopes : []),
+  ].join(" ");
+  await db.query(
+    `INSERT INTO oauth(state,session_hash,channel,verifier,scopes,expiry,kick_connection_version)
+     VALUES($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      state,
+      sessionHash,
+      ch.id,
+      seal(verifier),
+      scopes,
+      now() + 600000,
+      ch.kick_connection_version,
+    ],
+  );
   const q = new URLSearchParams({
     client_id: process.env.KICK_CLIENT_ID,
     response_type: "code",
@@ -139,7 +156,8 @@ export async function connect(db, ch, sessionHash, actions) {
   });
   return oauth + "/authorize?" + q;
 }
-export async function callback(db, session, state, code) {
+export async function callback(db, session, state, code, providerError) {
+  if (!/^[a-zA-Z0-9_-]{43}$/.test(state)) throw httpError(403, "oauth_state");
   const grant = await one(
     db,
     "DELETE FROM oauth WHERE state=$1 AND session_hash=$2 AND expiry>$3 RETURNING *",
@@ -147,32 +165,70 @@ export async function callback(db, session, state, code) {
   );
   if (!grant || session.memberships[grant.channel] !== "owner")
     throw httpError(403, "oauth_state");
-  const t = tokens(
-    await tokenRequest({
-      grant_type: "authorization_code",
-      code,
-      code_verifier: unseal(grant.verifier),
-      redirect_uri: redirect(),
-    }),
-    grant.scopes,
-  );
-  const result = await call(api + "/channels", {
-      headers: auth(t.access_token),
-    }),
-    self = result.data?.[0];
-  if (
-    result.data?.length !== 1 ||
-    !Number.isSafeInteger(self?.broadcaster_user_id) ||
-    self.broadcaster_user_id <= 0 ||
-    !self.slug
-  )
-    throw httpError(400, "channel_identity");
-  const saved = await one(
-    db,
-    `UPDATE channel SET broadcaster=$2,vault=$3,name=$4,health='connected',grant_checked=$5 WHERE id=$1 AND (broadcaster IS NULL OR broadcaster=$2) RETURNING id`,
-    [grant.channel, self.broadcaster_user_id, seal(t), self.slug, now()],
-  );
-  if (!saved) throw httpError(403, "channel_identity");
+  try {
+    if (providerError === "access_denied")
+      throw httpError(400, "kick_consent_denied");
+    if (
+      providerError ||
+      typeof code !== "string" ||
+      !code ||
+      code.length > 2048
+    )
+      throw httpError(400, "kick_authorization_failed");
+    const current = await one(
+      db,
+      "SELECT broadcaster,kick_connection_version FROM channel WHERE id=$1",
+      [grant.channel],
+    );
+    if (current?.kick_connection_version !== grant.kick_connection_version)
+      throw httpError(409, "oauth_state");
+    const t = tokens(
+      await tokenRequest({
+        grant_type: "authorization_code",
+        code,
+        code_verifier: unseal(grant.verifier),
+        redirect_uri: redirect(),
+      }),
+      grant.scopes,
+    );
+    const result = await call(api + "/channels", {
+        headers: auth(t.access_token),
+      }),
+      self = result.data?.[0];
+    if (
+      result.data?.length !== 1 ||
+      !Number.isSafeInteger(self?.broadcaster_user_id) ||
+      self.broadcaster_user_id <= 0 ||
+      typeof self.slug !== "string" ||
+      !self.slug
+    )
+      throw httpError(400, "channel_identity");
+    if (
+      current.broadcaster !== null &&
+      Number(current.broadcaster) !== self.broadcaster_user_id
+    )
+      throw httpError(409, "channel_identity");
+    const saved = await one(
+      db,
+      `UPDATE channel SET broadcaster=$2,vault=$3,name=$4,health='connected',grant_checked=$5,
+       kick_connection_version=kick_connection_version+1
+       WHERE id=$1 AND kick_connection_version=$6 AND (broadcaster IS NULL OR broadcaster=$2) RETURNING id`,
+      [
+        grant.channel,
+        self.broadcaster_user_id,
+        seal(t),
+        self.slug,
+        now(),
+        grant.kick_connection_version,
+      ],
+    );
+    if (!saved) throw httpError(409, "oauth_state");
+    return saved.id;
+  } catch (error) {
+    const result =
+      error.code === "23505" ? httpError(409, "kick_channel_conflict") : error;
+    throw Object.assign(result, { channelId: grant.channel });
+  }
 }
 export async function access(tx, ch) {
   if (!ch.vault) throw httpError(409, "kick_disconnected");
@@ -200,7 +256,7 @@ async function purgeGrant(tx, id) {
   await tx.query("DELETE FROM optout WHERE channel=$1", [id]);
   await tx.query("DELETE FROM oauth WHERE channel=$1", [id]);
   await tx.query(
-    "UPDATE channel SET subscription=NULL,stream_subscription=NULL,stream_started=NULL,stream_checked=NULL,stream_event_at=0,vault=NULL,broadcaster=NULL,health='offline',last_event=NULL,receipt_until=0,receipt_owns_subscription=false,name=id,mode='simulation',stopped=true,version=version+1,settings=settings-'trusted' WHERE id=$1",
+    "UPDATE channel SET subscription=NULL,stream_subscription=NULL,stream_started=NULL,stream_checked=NULL,stream_event_at=0,vault=NULL,broadcaster=NULL,health='offline',last_event=NULL,receipt_until=0,receipt_owns_subscription=false,name=id,mode='simulation',stopped=true,version=version+1,kick_connection_version=kick_connection_version+1,settings=settings-'trusted' WHERE id=$1",
     [id],
   );
 }

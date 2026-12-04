@@ -595,10 +595,138 @@ test("AES-GCM, PKCE, one-use OAuth state and encrypted refresh rotation", async 
   assert.equal(unseal((await getCh()).vault).refresh_token, "rotated");
   assert.equal(hits, 3);
 });
+test("Kick connection uses separate consent, reports callback outcomes and keeps a newer grant", async () => {
+  const { hash } = await import("../server/config.mjs");
+  const ownerKey = "a".repeat(43);
+  const moderatorKey = "b".repeat(43);
+  process.env.OPERATORS = JSON.stringify([
+    { name: "owner", keyHash: "a".repeat(64), channels: { a: "owner" } },
+    {
+      name: "moderator",
+      keyHash: "b".repeat(64),
+      channels: { a: "moderator" },
+    },
+  ]);
+  for (const [key, name, role] of [
+    [ownerKey, "owner", "owner"],
+    [moderatorKey, "moderator", "moderator"],
+  ])
+    await db.query("INSERT INTO login_session VALUES($1,$2,$3::jsonb,$4)", [
+      hash(key),
+      name,
+      JSON.stringify({ a: role }),
+      now() + 60000,
+    ]);
+  const server = application(db).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const base = "http://127.0.0.1:" + server.address().port;
+  const call = (path, body, key = ownerKey) =>
+    originalFetch(base + path, {
+      redirect: "manual",
+      method: body ? "POST" : "GET",
+      headers: {
+        cookie: "gato_session=" + key,
+        origin: process.env.APP_ORIGIN,
+        "x-gato-request": "1",
+        "content-type": "application/json",
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  async function start(actions) {
+    const response = await call("/api/ch/a/connect", { actions });
+    assert.equal(response.status, 200);
+    return new URL((await response.json()).url).searchParams;
+  }
+  async function finish(state, query, key) {
+    const response = await call(
+      "/api/kick/callback?" + new URLSearchParams({ state, ...query }),
+      undefined,
+      key,
+    );
+    assert.equal(response.status, 303);
+    const location = new URL(response.headers.get("location"), base);
+    assert.equal(location.pathname, "/configuracion/");
+    return location.searchParams;
+  }
+  const minimal = "channel:read events:subscribe";
+  const full = minimal + " moderation:chat_message:manage moderation:ban";
+  let tokenExchanges = 0;
+  let identity = 71;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith("/channels"))
+      return Response.json({
+        data: [{ broadcaster_user_id: identity, slug: "fixture" }],
+      });
+    assert.ok(String(url).endsWith("/oauth/token"));
+    tokenExchanges++;
+    return Response.json({
+      access_token: "access",
+      refresh_token: "refresh",
+      scope: options.body.get("code") === "full" ? full : minimal,
+      expires_in: 3600,
+    });
+  };
+  try {
+    assert.equal(
+      (await call("/api/ch/a/connect", { actions: false }, moderatorKey))
+        .status,
+      403,
+    );
+    const canceled = (await start(false)).get("state");
+    const failed = await finish(canceled, { error: "access_denied" });
+    assert.equal(failed.get("kick"), "kick_consent_denied");
+    assert.equal(failed.get("channel"), "a");
+    assert.equal(
+      (await finish(canceled, { code: "minimal" })).get("kick"),
+      "oauth_state",
+    );
+    assert.equal(tokenExchanges, 0);
+
+    const read = await start(false);
+    assert.equal(read.get("scope"), minimal);
+    assert.equal(
+      (await finish(read.get("state"), { code: "minimal" }, moderatorKey)).get(
+        "kick",
+      ),
+      "oauth_state",
+    );
+    assert.equal(
+      (await finish(read.get("state"), { code: "minimal" })).get("kick"),
+      "connected",
+    );
+    assert.equal((await snapshot(db, "a")).channel.kickModeration, false);
+
+    const stale = await start(false);
+    const upgrade = await start(true);
+    assert.equal(upgrade.get("scope"), full);
+    assert.equal(
+      (await finish(upgrade.get("state"), { code: "full" })).get("kick"),
+      "connected",
+    );
+    assert.equal((await snapshot(db, "a")).channel.kickModeration, true);
+    assert.equal(
+      (await finish(stale.get("state"), { code: "minimal" })).get("kick"),
+      "oauth_state",
+    );
+    assert.equal(tokenExchanges, 2);
+    const wrong = await start(false);
+    assert.equal(wrong.get("scope"), full);
+    identity = 87;
+    assert.equal(
+      (await finish(wrong.get("state"), { code: "full" })).get("kick"),
+      "channel_identity",
+    );
+    assert.equal(Number((await getCh()).broadcaster), 71);
+    assert.equal((await snapshot(db, "a")).channel.kickModeration, true);
+  } finally {
+    await new Promise((done) => server.close(done));
+    delete process.env.OPERATORS;
+  }
+});
 test("session authorization, CSRF, privacy removal and opt-out enforcement", async () => {
   process.env.OPERATORS = JSON.stringify([
-    { name: "op", channels: { a: "owner" } },
-    { name: "read", channels: { a: "viewer" } },
+    { name: "op", keyHash: "a".repeat(64), channels: { a: "owner" } },
+    { name: "read", keyHash: "b".repeat(64), channels: { a: "viewer" } },
   ]);
   const { hash } = await import("../server/config.mjs"),
     key = "a".repeat(43),
