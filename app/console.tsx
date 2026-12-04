@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BookOpenCheck,
   Check,
+  ChevronUp,
   ChevronRight,
   ChevronsUpDown,
   Clock3,
@@ -12,6 +13,7 @@ import {
   Globe2,
   Inbox,
   ListFilter,
+  LogOut,
   Menu as MenuIcon,
   MessageSquare,
   PanelLeft,
@@ -29,6 +31,7 @@ import {
   Decision,
   Lang,
   readableError,
+  ModeratorTeam,
   Send,
   Session,
   State,
@@ -40,13 +43,22 @@ import {
   ParentQuote,
   Avatar,
   ChatBadges,
+  KickIcon,
   Mark,
   Metrics,
   Chart,
   Distribution,
 } from "./visuals";
 import { Config, Rules } from "./forms";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
+import { Moderators } from "./moderators";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuTrigger,
+} from "@ui-sdk/react/menu";
 import {
   Popover,
   PopoverClose,
@@ -465,7 +477,7 @@ export default function Console({ view }: { view: View }) {
   const t: T = (es, en) => (lang === "es" ? es : en);
   const names = [
     t("Moderación", "Moderation"),
-    t("Cola de revisión", "Review queue"),
+    t("Revisión", "Review"),
     t("Reglas", "Rules"),
     t("Configuración", "Settings"),
   ];
@@ -536,15 +548,22 @@ export default function Console({ view }: { view: View }) {
       if (n === mounted.current && current.current === channel) S(d);
     } catch (e) {
       if (current.current === channel) {
-        if ((e as Error).message === "sign_in") {
+        const reason = (e as Error).message;
+        if (reason === "sign_in") {
           C("");
           S(null);
           Sess(null);
+          D(null);
           Login(true);
-        } else E((e as Error).message);
+        } else if (reason === "channel_access") {
+          C("");
+          S(null);
+          D(null);
+          void init();
+        } else E(reason);
       }
     }
-  }, [channel, range]);
+  }, [channel, range, init]);
   useEffect(() => {
     if (!channel) return;
     void refresh();
@@ -588,6 +607,18 @@ export default function Console({ view }: { view: View }) {
       throw e;
     }
   };
+  const loadModerators = useCallback(
+    () => api<ModeratorTeam>("/api/ch/" + channel + "/moderators"),
+    [channel],
+  );
+  const changeModerator = useCallback(
+    (operation: "authorize" | "revoke", email: string) =>
+      api<ModeratorTeam>("/api/ch/" + channel + "/moderators", {
+        operation,
+        email,
+      }),
+    [channel],
+  );
   const selectLanguage = (l: Lang) => {
     L(l);
     localStorage.setItem("gato-lang", l);
@@ -686,33 +717,81 @@ export default function Console({ view }: { view: View }) {
     idx = views.indexOf(view);
   const armed = ch.mode === "autonomous";
   const canEdit = role === "owner";
-  const status = !ch.connected
-    ? t("Kick sin conectar", "Kick disconnected")
-    : !ch.approved
-      ? t("Autorización de Kick pendiente", "Kick authorization pending")
-      : !armed
-        ? t("Moderación por activar", "Moderation ready to activate")
-        : ch.stopped
-          ? t("Moderación pausada", "Moderation paused")
-          : !ch.watchingStream || !ch.streamKnown || ch.health === "degraded"
-            ? t("Verificando transmisión", "Checking stream status")
-            : ch.onAir
-              ? t("En directo", "Live")
-              : t("Esperando transmisión", "Waiting for stream");
+  const canActivate =
+    canEdit && ch.connected && ch.approved && ch.kickModeration && !armed;
+  const canStop = armed && (canEdit || (!ch.stopped && role === "moderator"));
+  const activationLabel = t("Activar moderación", "Enable moderation");
+  const stopLabel = ch.stopped
+    ? t("Reanudar moderación", "Resume moderation")
+    : t("Parada de emergencia", "Emergency stop");
+  const pending = Number(s.totals.pending);
+  const operatorName = session.demo
+    ? t("Operador local", "Local operator")
+    : session.actor;
+  const roleLabel =
+    role === "owner"
+      ? t("Propietario", "Owner")
+      : role === "moderator"
+        ? t("Moderador", "Moderator")
+        : t("Solo lectura", "Read only");
+  const workspaceIdentity = (
+    <>
+      <span
+        className="channel-icon"
+        data-kick={ch.connected || undefined}
+        aria-hidden="true"
+      >
+        {ch.connected ? <KickIcon /> : ch.name.charAt(0).toUpperCase()}
+      </span>
+      <b title={ch.name}>{ch.name}</b>
+    </>
+  );
+  const profileIdentity = (
+    <>
+      <span className="operator-icon" aria-hidden="true">
+        {operatorName
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((part) => part.charAt(0))
+          .join("")
+          .toUpperCase()}
+      </span>
+      <b title={operatorName}>{operatorName}</b>
+    </>
+  );
+  async function signOut() {
+    try {
+      const { redirect } = await api<{ redirect?: string }>("/api/logout", {});
+      if (redirect) location.assign(redirect);
+      else location.reload();
+    } catch (error) {
+      E((error as Error).message);
+    }
+  }
   function sideLink(v: View) {
     const i = views.indexOf(v),
       Icon = icons[i];
+    const hasPending = v === "review" && pending > 0;
     return (
       <Link
         key={v}
         className={"navlink " + (view === v ? "active" : "")}
         aria-current={view === v ? "page" : undefined}
+        aria-label={
+          hasPending
+            ? t(
+                `Revisión, ${pending} ${pending === 1 ? "pendiente" : "pendientes"}`,
+                `Review, ${pending} pending`,
+              )
+            : undefined
+        }
         href={links[v]}
         onClick={() => U(false)}
       >
-        <Icon size={17} />
+        <Icon size={17} aria-hidden="true" />
         <span>{names[i]}</span>
-        {v === "review" && <small>{s!.totals.pending}</small>}
+        {hasPending && <small aria-hidden="true">{pending}</small>}
       </Link>
     );
   }
@@ -725,102 +804,103 @@ export default function Console({ view }: { view: View }) {
         </b>
       </div>
       <div className="workspace">
-        <Menu
-          onAction={(id) => {
-            if (
-              id !== channel &&
-              session.channels.some((item) => item.id === id)
-            ) {
-              S(null);
-              localStorage.setItem("gato-channel", id);
-              C(id);
-              D(null);
-              E("");
-              U(false);
-            }
-          }}
-        >
-          <MenuTrigger
-            className="workspace-btn"
-            aria-label={t("Cambiar canal", "Switch channel") + `: ${ch.name}`}
+        {session.channels.length > 1 ? (
+          <Menu
+            onAction={(id) => {
+              if (
+                id !== channel &&
+                session.channels.some((item) => item.id === id)
+              ) {
+                S(null);
+                localStorage.setItem("gato-channel", id);
+                C(id);
+                D(null);
+                E("");
+                U(false);
+              }
+            }}
           >
-            <span className="channel-icon">
-              {ch.name.slice(0, 1).toUpperCase()}
-            </span>
-            <span>
-              <b>{ch.name}</b>
-              <small>
-                <i className="kick-k">K</i>
-                {t("Canal de Kick", "Kick channel")}
-              </small>
-            </span>
-            <ChevronsUpDown size={14} aria-hidden="true" />
-          </MenuTrigger>
-          <MenuContent
-            align="start"
-            sideOffset={7}
-            className="ui-popup ui-workspace-menu"
-          >
-            {session.channels.map(({ id }) => (
-              <MenuItem
-                key={id}
-                value={id}
-                className="ui-popup-item"
-                aria-current={id === channel ? "true" : undefined}
-              >
-                <span>{id === channel ? ch.name : id}</span>
-                {id === channel && <Check size={14} aria-hidden="true" />}
-              </MenuItem>
-            ))}
-          </MenuContent>
-        </Menu>
-      </div>
-      <div className="nav-group">
-        <small className="cap">{t("OPERACIÓN", "OPERATIONS")}</small>
-        {views.slice(0, 2).map(sideLink)}
-      </div>
-      <div className="nav-group">
-        <small className="cap">{t("ESPACIO DE TRABAJO", "WORKSPACE")}</small>
-        {views.slice(2).map(sideLink)}
-      </div>
-      <div className="side-bottom">
-        <div className="side-health">
-          <span className={"pulse-dot " + (s.worker ? "" : "off")} />
-          {s.worker
-            ? t("Sistema operativo", "System operational")
-            : t("Worker sin señal", "Worker offline")}
-        </div>
-        <div className="operator">
-          <span className="operator-icon">OP</span>
-          <div>
-            <b>
-              {session.demo
-                ? t("Operador local", "Local operator")
-                : session.actor}
-            </b>
-            <small>{role === "owner" ? t("Propietario", "Owner") : role}</small>
-          </div>
-          {!session.demo && (
-            <Button
-              className="icon-btn"
-              aria-label={t("Salir", "Sign out")}
-              onClick={async () => {
-                try {
-                  const { redirect } = await api<{ redirect?: string }>(
-                    "/api/logout",
-                    {},
-                  );
-                  if (redirect) location.assign(redirect);
-                  else location.reload();
-                } catch (error) {
-                  E((error as Error).message);
-                }
-              }}
+            <MenuTrigger
+              className="workspace-btn"
+              aria-label={t("Cambiar canal", "Switch channel") + `: ${ch.name}`}
             >
-              <ArrowRight size={14} />
-            </Button>
-          )}
-        </div>
+              {workspaceIdentity}
+              <ChevronsUpDown size={14} aria-hidden="true" />
+            </MenuTrigger>
+            <MenuContent
+              align="start"
+              sideOffset={7}
+              className="ui-popup ui-workspace-menu"
+            >
+              {session.channels.map(({ id }) => (
+                <MenuItem
+                  key={id}
+                  value={id}
+                  className="ui-popup-item"
+                  aria-current={id === channel ? "true" : undefined}
+                >
+                  <span>{id === channel ? ch.name : id}</span>
+                  {id === channel && <Check size={14} aria-hidden="true" />}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+        ) : (
+          <div className="workspace-label">{workspaceIdentity}</div>
+        )}
+      </div>
+      <nav
+        className="sidebar-nav"
+        aria-label={t("Navegación principal", "Main navigation")}
+      >
+        {views.map(sideLink)}
+      </nav>
+      <div className="side-bottom">
+        {!s.worker && (
+          <div className="side-health" role="status">
+            <span className="pulse-dot off" aria-hidden="true" />
+            {t(
+              "Servicio de moderación sin señal",
+              "Moderation service offline",
+            )}
+          </div>
+        )}
+        {session.demo ? (
+          <div className="operator">{profileIdentity}</div>
+        ) : (
+          <Menu
+            onAction={(value) => {
+              if (value === "logout") return signOut();
+            }}
+          >
+            <MenuTrigger
+              className="operator"
+              aria-label={t(
+                `Cuenta de ${operatorName}`,
+                `Account for ${operatorName}`,
+              )}
+            >
+              {profileIdentity}
+              <ChevronUp size={14} aria-hidden="true" />
+            </MenuTrigger>
+            <MenuContent
+              align="start"
+              side="top"
+              sideOffset={7}
+              className="ui-popup ui-workspace-menu"
+            >
+              <MenuGroup>
+                <MenuGroupLabel className="operator-role">
+                  {roleLabel}
+                </MenuGroupLabel>
+                <MenuItem value="logout" className="ui-popup-item">
+                  <LogOut size={15} aria-hidden="true" />
+                  <span>{t("Cerrar sesión", "Sign out")}</span>
+                </MenuItem>
+              </MenuGroup>
+            </MenuContent>
+          </Menu>
+        )}
       </div>
     </>
   );
@@ -849,6 +929,33 @@ export default function Console({ view }: { view: View }) {
             <b>{names[idx]}</b>
           </div>
           <div className="top-tools">
+            {view === "live" && channel === ch.id && canActivate && (
+              <Button
+                className="primary stream-control"
+                aria-label={activationLabel}
+                onClick={() => setActivating(true)}
+              >
+                <span className="stream-control-label">{activationLabel}</span>
+                <span className="stream-control-short" aria-hidden="true">
+                  {t("Activar", "Enable")}
+                </span>
+              </Button>
+            )}
+            {view === "live" && channel === ch.id && canStop && (
+              <Button
+                className={
+                  "stop stream-control" + (ch.stopped ? " blocked" : "")
+                }
+                aria-label={stopLabel}
+                onClick={() => H(true)}
+              >
+                <span className="stop-glyph" aria-hidden="true" />
+                <span className="stream-control-label">{stopLabel}</span>
+                <span className="stream-control-short" aria-hidden="true">
+                  {ch.stopped ? t("Reanudar", "Resume") : t("Parar", "Stop")}
+                </span>
+              </Button>
+            )}
             <span className="time">
               <Clock3 size={13} />
               {clock(s.ts)}
@@ -888,62 +995,6 @@ export default function Console({ view }: { view: View }) {
           </div>
         </header>
         <div className="content">
-          {view === "live" && (
-            <div
-              className="stream-toolbar"
-              aria-label={t("Estado de la transmisión", "Stream status")}
-            >
-              <span className="stream-state" role="status">
-                <span
-                  className={
-                    "stream-dot" +
-                    (ch.onAir && armed && !ch.stopped && ch.approved
-                      ? " active"
-                      : "")
-                  }
-                />
-                {status}
-              </span>
-              <div className="row-buttons">
-                {!ch.connected && canEdit && (
-                  <Link className="small stream-link" href={links.settings}>
-                    {t("Conectar Kick", "Connect Kick")}
-                  </Link>
-                )}
-                {canEdit &&
-                  ch.connected &&
-                  ch.approved &&
-                  !ch.kickModeration && (
-                    <Link className="small stream-link" href={links.settings}>
-                      {t("Completar permisos", "Complete permissions")}
-                    </Link>
-                  )}
-                {canEdit &&
-                  ch.connected &&
-                  ch.approved &&
-                  ch.kickModeration &&
-                  !armed && (
-                    <Button
-                      className="primary"
-                      onClick={() => setActivating(true)}
-                    >
-                      {t("Activar moderación", "Enable moderation")}
-                    </Button>
-                  )}
-                {armed && (ch.stopped ? canEdit : role !== "viewer") && (
-                  <Button
-                    className={"stop " + (ch.stopped ? "blocked" : "")}
-                    onClick={() => H(true)}
-                  >
-                    <span className="stop-glyph" />
-                    {ch.stopped
-                      ? t("Reanudar moderación", "Resume moderation")
-                      : t("Parada de emergencia", "Emergency stop")}
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
           {err && (
             <div className="alert" role="alert">
               {readableError(err, t)}
@@ -983,7 +1034,17 @@ export default function Console({ view }: { view: View }) {
             <Rules key={ch.id} s={s} t={t} send={send} canEdit={canEdit} />
           )}
           {view === "settings" && (
-            <Config key={ch.id} s={s} t={t} send={send} canEdit={canEdit} />
+            <>
+              <Config key={ch.id} s={s} t={t} send={send} canEdit={canEdit} />
+              {canEdit && channel === ch.id && (
+                <Moderators
+                  key={ch.id}
+                  load={loadModerators}
+                  change={changeModerator}
+                  t={t}
+                />
+              )}
+            </>
           )}
         </div>
       </main>

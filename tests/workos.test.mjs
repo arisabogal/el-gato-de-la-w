@@ -26,6 +26,18 @@ test("AuthKit grants access only to assigned channels and binds each callback to
     identify(code, verifier) {
       attempts.push({ code, verifier });
       if (code === "invalid") return null;
+      if (code === "owner")
+        return {
+          id: "user_owner",
+          email: "owner@example.com",
+          sessionId: "owner_session",
+        };
+      if (code === "new" || code === "replacement")
+        return {
+          id: "user_" + code,
+          email: "NEW@example.com",
+          sessionId: "moderator_session",
+        };
       return {
         id: "user_test",
         email: code === "unknown" ? "other@example.com" : "Mod@example.com",
@@ -149,4 +161,90 @@ test("AuthKit grants access only to assigned channels and binds each callback to
     redirect: "https://example.com/logout",
   });
   assert.equal((await get("/api/session", session)).status, 401);
+
+  await t.test(
+    "owners authorize and revoke verified moderators for one channel",
+    async () => {
+      process.env.OPERATORS = JSON.stringify([
+        moderator,
+        {
+          name: "owner",
+          workosEmail: "owner@example.com",
+          channels: { assigned: "owner" },
+        },
+      ]);
+      const teamPath = "/api/ch/assigned/moderators";
+      const authorization = (email) => ({ operation: "authorize", email });
+      async function signIn(code) {
+        const flow = await start("/configuracion/");
+        return get(callback(flow, code), flow.cookie);
+      }
+      const cookieFrom = (response) =>
+        response.headers
+          .getSetCookie()
+          .find((cookie) => cookie.startsWith("gato_session="))
+          ?.split(";")[0];
+
+      const owner = cookieFrom(await signIn("owner"));
+      assert.ok(owner);
+      assert.deepEqual(await (await get(teamPath, owner)).json(), {
+        workosReady: true,
+        managed: [],
+        configured: [{ name: "moderator-one", email: "mod@example.com" }],
+      });
+      assert.equal((await get("/api/ch/other/moderators", owner)).status, 403);
+      assert.equal(
+        (await post(teamPath, authorization("mod@example.com"), owner)).status,
+        409,
+      );
+      assert.equal(
+        (
+          await post(
+            teamPath,
+            { ...authorization("new@example.com"), role: "owner" },
+            owner,
+          )
+        ).status,
+        400,
+      );
+      const invite = await post(
+        teamPath,
+        authorization("NEW@example.com"),
+        owner,
+      );
+      assert.equal(invite.status, 200);
+      assert.deepEqual((await invite.json()).managed, [
+        { email: "new@example.com", active: false },
+      ]);
+
+      const session = cookieFrom(await signIn("new"));
+      assert.ok(session);
+      assert.deepEqual(
+        (await (await get("/api/session", session)).json()).channels,
+        [{ id: "assigned", role: "moderator" }],
+      );
+      assert.equal((await get("/api/ch/other/state", session)).status, 403);
+      assert.equal((await get(teamPath, session)).status, 403);
+      assert.equal(
+        (await post(teamPath, authorization("other@example.com"), session))
+          .status,
+        403,
+      );
+      assert.deepEqual((await (await get(teamPath, owner)).json()).managed, [
+        { email: "new@example.com", active: true },
+      ]);
+      assert.equal(
+        (await signIn("replacement")).headers.get("location"),
+        "/?auth=workos_denied",
+      );
+
+      const revoked = await post(
+        teamPath,
+        { operation: "revoke", email: "new@example.com" },
+        owner,
+      );
+      assert.deepEqual((await revoked.json()).managed, []);
+      assert.equal((await get("/api/ch/assigned/state", session)).status, 401);
+    },
+  );
 });

@@ -41,6 +41,14 @@ CREATE TABLE IF NOT EXISTS workos_login (
  return_path text NOT NULL, expiry bigint NOT NULL
 );
 CREATE INDEX IF NOT EXISTS workos_login_expiry ON workos_login(expiry);
+CREATE TABLE IF NOT EXISTS channel_moderator (
+ channel text NOT NULL REFERENCES channel ON DELETE CASCADE,
+ email text NOT NULL,
+ workos_subject text,
+ authorized_at bigint NOT NULL,
+ PRIMARY KEY(channel,email)
+);
+CREATE INDEX IF NOT EXISTS channel_moderator_identity ON channel_moderator(email,workos_subject);
 CREATE TABLE IF NOT EXISTS oauth(state text PRIMARY KEY, session_hash text NOT NULL, channel text NOT NULL, verifier text NOT NULL, scopes text NOT NULL, expiry bigint NOT NULL);
 ALTER TABLE channel ADD COLUMN IF NOT EXISTS kick_connection_version int NOT NULL DEFAULT 0;
 ALTER TABLE oauth ADD COLUMN IF NOT EXISTS kick_connection_version int NOT NULL DEFAULT 0;

@@ -16,17 +16,17 @@ El código incluye la consola, la conexión OAuth a Kick, la cola PostgreSQL, el
 ### Acceso de moderadores con WorkOS AuthKit
 
 1. Usa un proyecto de WorkOS dedicado a El Gato de la W. Configura Staging para desarrollo y la aplicación de producción solo cuando tengas el dominio autorizado. Registra el callback `<APP_ORIGIN>/api/auth/workos/callback`, la URL de cierre de sesión `<APP_ORIGIN>/` y la URL de inicio `<APP_ORIGIN>/api/auth/workos/login`. Copia el Client ID al servidor como `WORKOS_CLIENT_ID`. El flujo usa PKCE. Si eliges un cliente confidencial, guarda `WORKOS_API_KEY` como secreto del servidor. Si configuraste un emisor distinto del predeterminado, copia el campo `issuer` de la configuración OpenID de WorkOS en `WORKOS_ISSUER`. [Configuración de AuthKit](https://workos.com/docs/authkit/applications) · [Claves y PKCE](https://workos.com/docs/sdks/node)
-2. Crea o invita a cada moderador en la aplicación AuthKit del entorno, con el correo que te proporcionó. En `OPERATORS`, agrega una entrada por persona y asigna los canales explícitamente. El panel exige que WorkOS haya verificado el correo. Cuando conozcas el ID de usuario de WorkOS, puedes agregar `workosUserId` a la entrada para exigir que coincidan correo e ID, o usar solo ese ID.
+2. Configura al propietario inicial en `OPERATORS`. El panel exige que WorkOS haya verificado el correo. Cuando conozcas el ID de usuario de WorkOS del propietario, puedes agregar `workosUserId` a la entrada para exigir que coincidan correo e ID, o usar solo ese ID.
 
    ```json
    [
-     {"name":"Responsable","workosEmail":"owner@example.com","channels":{"canal-prueba":"owner"}},
-     {"name":"Moderadora","workosEmail":"mod@example.com","channels":{"canal-prueba":"moderator"}}
+     {"name":"Responsable","workosEmail":"owner@example.com","channels":{"canal-prueba":"owner"}}
    ]
    ```
 
-3. Verifica el acceso con un propietario y un moderador. El moderador debe ver únicamente los canales asignados y la cola de revisión. Los cambios de reglas y de conexión a Kick requieren el rol de propietario. Quita la entrada de `OPERATORS` y aplica la configuración para revocar el acceso al panel, incluidas las sesiones activas. Las sesiones del panel duran como máximo ocho horas.
-4. Las claves de operador existentes siguen funcionando mientras su entrada tenga `keyHash`. Puedes migrar al propietario primero, comprobar que entra con WorkOS y retirar luego los hashes para dejar un solo método de acceso. La instalación local vacía conserva el acceso de demostración sin WorkOS.
+3. Como propietario, elige el canal y abre **Configuración → Moderadores**. Autoriza el correo con el que esa persona entra en WorkOS. Si AuthKit requiere invitación para crear una cuenta, envíala desde la aplicación AuthKit del entorno. El acceso se vincula al ID verificado de WorkOS en el primer inicio de sesión. Si la persona cambia de cuenta, revoca el correo y vuelve a autorizarlo para vincular el ID nuevo.
+4. Verifica que el moderador pueda entrar a los canales asignados y a la cola de revisión. Los cambios de reglas, del equipo y de la conexión a Kick requieren el rol de propietario. Revoca accesos gestionados en **Configuración → Moderadores**. Una revocación también se aplica a sesiones activas. Si el panel marca un acceso como gestionado desde el servidor, modifícalo en `OPERATORS` y aplica la configuración. Las sesiones del panel duran como máximo ocho horas.
+5. Las claves de operador existentes siguen funcionando mientras su entrada tenga `keyHash`. Puedes migrar al propietario primero, comprobar que entra con WorkOS y retirar luego los hashes para dejar un solo método de acceso. La instalación local vacía conserva el acceso de demostración sin WorkOS.
 
 ## 2. Vincular la app de Kick
 

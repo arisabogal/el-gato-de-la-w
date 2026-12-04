@@ -55,6 +55,18 @@ function workosOperator(id, email) {
   );
   return members.length === 1 ? members[0] : null;
 }
+async function workosMemberships(db, id, email) {
+  const configured = workosOperator(id, email);
+  const memberships = Object.assign(Object.create(null), configured?.channels);
+  const grants = await rows(
+    db,
+    "SELECT channel FROM channel_moderator WHERE email=$1 AND workos_subject=$2 ORDER BY authorized_at,channel",
+    [email, id],
+  );
+  for (const { channel } of grants)
+    if (memberships[channel] !== "owner") memberships[channel] = "moderator";
+  return { name: configured?.name, memberships };
+}
 const hasOperatorKey = (operator) =>
   /^[a-fA-F0-9]{64}$/.test(operator.keyHash ?? "");
 function sessionCookie(req) {
@@ -151,11 +163,20 @@ export function application(db, { identity = workosIdentity() } = {}) {
       [sessionHash, now()],
     );
     if (!session || (localDemo() && !session.workos_subject)) return session;
-    const operator = session.workos_subject
-      ? identity && workosOperator(session.workos_subject, session.workos_email)
-      : operators().find(
-          (op) => op.name === session.actor && hasOperatorKey(op),
-        );
+    if (session.workos_subject) {
+      if (!identity) return null;
+      const { name, memberships } = await workosMemberships(
+        db,
+        session.workos_subject,
+        session.workos_email,
+      );
+      return Object.keys(memberships).length
+        ? { ...session, actor: name ?? session.actor, memberships }
+        : null;
+    }
+    const operator = operators().find(
+      (op) => op.name === session.actor && hasOperatorKey(op),
+    );
     if (!operator || !Object.keys(operator.channels).length) return null;
     return { ...session, actor: operator.name, memberships: operator.channels };
   }
@@ -218,13 +239,22 @@ export function application(db, { identity = workosIdentity() } = {}) {
     }
     if (!user) return loginFailure(res, "workos_denied");
     const email = user.email.trim().toLowerCase();
-    const operator = workosOperator(user.id, email);
-    if (!operator || !Object.keys(operator.channels).length)
+    const access = await db.tx(async (tx) => {
+      await tx.query(
+        "UPDATE channel_moderator SET workos_subject=$2 WHERE email=$1 AND workos_subject IS NULL",
+        [email, user.id],
+      );
+      return workosMemberships(tx, user.id, email);
+    });
+    if (!Object.keys(access.memberships).length)
       return loginFailure(res, "workos_denied");
     const previous = sessionCookie(req);
     if (previous)
       await db.query("DELETE FROM login_session WHERE hash=$1", [previous]);
-    await login(res, operator.name, operator.channels, { ...user, email });
+    await login(res, access.name ?? email, access.memberships, {
+      ...user,
+      email,
+    });
     res.redirect(303, attempt.return_path);
   });
   app.post("/api/login", async (req, res) => {
@@ -334,6 +364,59 @@ export function application(db, { identity = workosIdentity() } = {}) {
     next();
   });
   const route = "/api/ch/:id";
+  async function moderators(id) {
+    const managed = await rows(
+      db,
+      `SELECT email,workos_subject IS NOT NULL AS active
+       FROM channel_moderator WHERE channel=$1 ORDER BY authorized_at,email`,
+      [id],
+    );
+    const configured = operators()
+      .filter((op) => op.channels[id] === "moderator")
+      .map((op) => ({ name: op.name, email: op.workosEmail ?? null }));
+    return { managed, configured, workosReady: !!identity };
+  }
+  app.get(route + "/moderators", async (req, res) => {
+    owner(req);
+    res.json(await moderators(req.ch.id));
+  });
+  app.post(route + "/moderators", async (req, res) => {
+    owner(req);
+    const { operation, email } = z
+      .object({
+        operation: z.enum(["authorize", "revoke"]),
+        email: z
+          .string()
+          .trim()
+          .max(254)
+          .email()
+          .transform((value) => value.toLowerCase()),
+      })
+      .strict()
+      .parse(req.body);
+    if (operation === "authorize") {
+      if (!identity) throw httpError(409, "workos_required");
+      if (
+        operators().some(
+          (op) =>
+            ["owner", "moderator"].includes(op.channels[req.ch.id]) &&
+            op.workosEmail?.trim().toLowerCase() === email,
+        )
+      )
+        throw httpError(409, "moderator_configured");
+      await db.query(
+        `INSERT INTO channel_moderator(channel,email,authorized_at)
+         VALUES($1,$2,$3) ON CONFLICT(channel,email) DO NOTHING`,
+        [req.ch.id, email, now()],
+      );
+    } else {
+      await db.query(
+        "DELETE FROM channel_moderator WHERE channel=$1 AND email=$2",
+        [req.ch.id, email],
+      );
+    }
+    res.json(await moderators(req.ch.id));
+  });
   app.get(
     route + "/events",
     streams(db, async (client, id) => {

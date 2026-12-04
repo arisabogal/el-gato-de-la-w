@@ -44,6 +44,25 @@ export function Mark() {
   );
 }
 
+// Official assets from https://about.kick.com/brand.
+export function KickIcon({
+  width = 14,
+  black = false,
+}: {
+  width?: number;
+  black?: boolean;
+}) {
+  return (
+    <img
+      className="kick-icon"
+      src={black ? "/kick-icon-black.svg" : "/kick-icon-green.svg"}
+      width={width}
+      height={Math.round((width * 510.6) / 453.9)}
+      alt=""
+    />
+  );
+}
+
 export function CatSignal() {
   return (
     <div className="cat-signal" aria-hidden="true">
