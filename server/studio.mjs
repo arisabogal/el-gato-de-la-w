@@ -1,6 +1,6 @@
 import { receiptSnapshot } from "./receipt.mjs";
 import { gatewayOidcToken } from "./gateway-oidc.mjs";
-import { kickCredentialsConfigured } from "./kick.mjs";
+import { hasKickModeration, kickCredentialsConfigured } from "./kick.mjs";
 import { syntheticGateway } from "./config.mjs";
 import { one, rows } from "./db.mjs";
 import {
@@ -196,6 +196,7 @@ export async function snapshot(db, id, minutes = 15) {
       approved: approved(id),
       settings: settings(ch),
       kickReady: kickCredentialsConfigured(),
+      kickModeration: hasKickModeration(ch),
       gatewayOidc: (await gatewayOidcToken()).status,
     },
     receipt: await receiptSnapshot(db, ch),

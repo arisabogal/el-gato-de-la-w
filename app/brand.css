@@ -736,11 +736,131 @@ blockquote {
   margin: 0;
 }
 .connection-panel {
-  max-width: 610px;
+  max-width: 660px;
 }
 .connection-panel p,
 .compact-rule-copy p {
   color: #d9c9e5;
+}
+.connection-heading,
+.connection-notice,
+.connection-channel,
+.connection-steps > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.connection-heading {
+  flex-wrap: wrap;
+}
+.connection-status {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.connection-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.connection-status[data-tone="connected"],
+.connection-notice[data-tone="connected"],
+.connection-steps dt .lucide-check {
+  color: var(--green);
+}
+.connection-status[data-tone="warning"],
+.connection-notice[data-tone="warning"] {
+  color: var(--amber);
+}
+.connection-notice,
+.connection-channel {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.connection-notice .icon-btn {
+  flex: none;
+}
+.connection-channel {
+  color: inherit;
+  text-decoration: none;
+  &:hover {
+    background: rgb(255 255 255 / 4%);
+  }
+}
+.connection-channel > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.connection-channel small,
+.connection-steps dd {
+  color: var(--muted);
+}
+.connection-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  color: var(--green);
+  background: rgb(212 255 92 / 10%);
+  font-weight: 800;
+}
+.connection-steps {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.connection-steps > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.connection-steps dt,
+.connection-consent li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.connection-steps dd {
+  margin: 0;
+  text-align: right;
+}
+.connection-steps svg,
+.connection-consent svg {
+  flex: none;
+}
+.connection-panel .connection-note,
+.connection-consent .connection-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.connection-description {
+  line-height: 1.6;
+}
+.connection-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.connection-consent p:first-child {
+  margin-top: 0;
+}
+.connection-consent ul {
+  padding: 0;
+  margin: 14px 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
 }
 .rule-action-trigger {
   min-inline-size: min(182px, 100%);

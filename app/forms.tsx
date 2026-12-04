@@ -1,9 +1,32 @@
 "use client";
-import { useState } from "react";
-import { Link2, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  Ellipsis,
+  Link2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Shield,
+  Trash2,
+  Unlink,
+  X,
+} from "lucide-react";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { Textarea } from "@ui-sdk/react/textarea";
-import { actions, actionName, Action, Rule, Send, State, T } from "./types";
+import {
+  actions,
+  actionName,
+  readableError,
+  Action,
+  Rule,
+  Send,
+  State,
+  T,
+} from "./types";
 import { ActionBadge, actionIcons } from "./visuals";
 import { Modal, ConfirmDialog } from "./ui/overlays";
 import { SelectField } from "./ui/select";
@@ -235,79 +258,292 @@ export function Rules({ s, t, send, canEdit }: Props) {
 
 export function Config({ s, t, send, canEdit }: Props) {
   const ch = s.channel;
+  const [intent, setIntent] = useState<"link" | "moderate" | "renew" | null>(
+    null,
+  );
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    const url = new URL(location.href);
+    const result = url.searchParams.get("kick");
+    if (!result) return;
+    const outcomes = [
+      "connected",
+      "oauth_state",
+      "kick_consent_denied",
+      "kick_grant_incomplete",
+      "channel_identity",
+      "kick_channel_conflict",
+      "kick_authorization_failed",
+    ];
+    if (outcomes.includes(result)) setNotice(result);
+    url.searchParams.delete("kick");
+    url.searchParams.delete("channel");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+  const title =
+    intent === "moderate"
+      ? t("Autorizar moderación", "Authorize moderation")
+      : intent === "renew"
+        ? t("Renovar acceso a Kick", "Renew Kick access")
+        : t("Vincular canal de Kick", "Link Kick channel");
+  const actions = intent === "moderate" || ch.kickModeration;
+  const attention = ch.health === "degraded";
+  const label = !ch.connected
+    ? t("Sin conectar", "Disconnected")
+    : attention
+      ? t("Revisar conexión", "Check connection")
+      : t("Conectado", "Connected");
+  const successful = notice === "connected" && ch.connected;
+
+  async function authorize() {
+    setNotice(null);
+    setBusy(true);
+    try {
+      const { url } = await send<{ url: string }>("/connect", { actions });
+      location.assign(url);
+    } catch {
+      setBusy(false);
+      setIntent(null);
+    }
+  }
+
   return (
     <Card className="pad connection-panel">
-      <div className="panel-title">
-        <Link2 size={18} />
-        <h1 className="compact-title">
-          {t("Conexión con Kick", "Kick connection")}
-        </h1>
-      </div>
-      <dl>
-        {ch.connected && (
-          <div className="dl-pair">
-            <dt>{t("Canal", "Channel")}</dt>
-            <dd>{ch.name}</dd>
-          </div>
-        )}
-        <div className="dl-pair">
-          <dt>{t("Estado", "Status")}</dt>
-          <dd>
-            {ch.connected
-              ? ch.health === "degraded"
-                ? t(
-                    "Conectado · revisar conexión",
-                    "Connected · check connection",
-                  )
-                : t("Conectado", "Connected")
-              : t("Sin conectar", "Disconnected")}
-          </dd>
+      <div className="connection-heading">
+        <div className="panel-title">
+          <Link2 size={18} aria-hidden="true" />
+          <h1 className="compact-title">
+            {t("Conexión con Kick", "Kick connection")}
+          </h1>
         </div>
-      </dl>
-      {canEdit && (
-        <div className="row-buttons">
+        <span
+          className="connection-status"
+          data-tone={
+            ch.connected && !attention
+              ? "connected"
+              : attention
+                ? "warning"
+                : "idle"
+          }
+        >
+          <span aria-hidden="true" />
+          {label}
+        </span>
+      </div>
+      {notice && (notice !== "connected" || successful) && (
+        <div
+          className="connection-notice"
+          role={successful ? "status" : "alert"}
+          data-tone={successful ? "connected" : "warning"}
+        >
+          {successful
+            ? t(
+                `Kick está conectado a @${ch.name}.`,
+                `Kick is connected to @${ch.name}.`,
+              )
+            : readableError(notice, t)}
           <Button
-            className="primary"
-            disabled={busy || !ch.kickReady}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                const { url } = await send<{ url: string }>("/connect", {
-                  actions: true,
-                });
-                location.assign(url);
-              } catch {
-                setBusy(false);
-              }
-            }}
+            className="icon-btn"
+            variant="ghost"
+            aria-label={t("Cerrar aviso", "Dismiss notice")}
+            onClick={() => setNotice(null)}
           >
-            {ch.connected
-              ? t("Renovar conexión", "Renew connection")
-              : t("Conectar Kick", "Connect Kick")}
+            <X size={14} aria-hidden="true" />
           </Button>
-          {ch.connected && (
-            <Button disabled={busy} onClick={() => setConfirm(true)}>
-              {t("Desconectar", "Disconnect")}
+        </div>
+      )}
+      {ch.connected ? (
+        <>
+          <a
+            className="connection-channel"
+            href={"https://kick.com/" + encodeURIComponent(ch.name)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <span className="connection-mark" aria-hidden="true">
+              K
+            </span>
+            <span>
+              <strong>@{ch.name}</strong>
+              <small>{t("Canal vinculado", "Linked channel")}</small>
+            </span>
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+          <dl className="connection-steps">
+            <div>
+              <dt>
+                <Check size={16} aria-hidden="true" />
+                {t(
+                  "Acceso al canal y a sus eventos",
+                  "Channel and event access",
+                )}
+              </dt>
+              <dd>{t("Autorizado", "Authorized")}</dd>
+            </div>
+            <div>
+              <dt>
+                {ch.kickModeration ? (
+                  <Check size={16} aria-hidden="true" />
+                ) : (
+                  <Shield size={16} aria-hidden="true" />
+                )}
+                {t("Permisos de moderación", "Moderation permissions")}
+              </dt>
+              <dd>
+                {ch.kickModeration
+                  ? t("Autorizados", "Authorized")
+                  : t("Pendientes", "Pending")}
+              </dd>
+            </div>
+          </dl>
+          <p className="connection-note">
+            {ch.mode === "autonomous"
+              ? ch.stopped
+                ? t(
+                    "La moderación automática está pausada.",
+                    "Automatic moderation is paused.",
+                  )
+                : t(
+                    "La activación de la moderación se gestiona desde Moderación.",
+                    "Manage automatic moderation from Moderation.",
+                  )
+              : t(
+                  "La moderación automática se activa por separado desde Moderación.",
+                  "Automatic moderation is enabled separately from Moderation.",
+                )}
+          </p>
+        </>
+      ) : (
+        <p className="connection-description">
+          {t(
+            "Vincula el canal con la cuenta de Kick de su propietario. Después podrás autorizar las acciones de moderación.",
+            "Link the channel using its broadcaster’s Kick account. You can authorize moderation actions afterward.",
+          )}
+        </p>
+      )}
+      {!canEdit && (
+        <p className="connection-note">
+          {t(
+            "El propietario del espacio gestiona la conexión con Kick.",
+            "The workspace owner manages the Kick connection.",
+          )}
+        </p>
+      )}
+      {canEdit && !ch.kickReady && (
+        <p className="connection-note">
+          {t(
+            "El responsable de la instalación debe configurar la aplicación de Kick antes de continuar.",
+            "The installation administrator must configure the Kick application first.",
+          )}
+        </p>
+      )}
+      {canEdit && (
+        <div className="row-buttons connection-actions">
+          {(!ch.connected || !ch.kickModeration) && (
+            <Button
+              className="primary"
+              disabled={!ch.kickReady}
+              onClick={() => setIntent(ch.connected ? "moderate" : "link")}
+            >
+              {ch.connected
+                ? t("Autorizar moderación", "Authorize moderation")
+                : t("Conectar Kick", "Connect Kick")}
+              <ArrowRight size={15} aria-hidden="true" />
             </Button>
+          )}
+          {ch.connected && (
+            <Menu
+              onAction={(value) => {
+                if (value === "renew") setIntent("renew");
+                if (value === "disconnect") setConfirm(true);
+              }}
+            >
+              <MenuTrigger className="small">
+                <Ellipsis size={16} aria-hidden="true" />
+                {t("Administrar conexión", "Manage connection")}
+              </MenuTrigger>
+              <MenuContent align="end" sideOffset={7} className="ui-popup">
+                <MenuItem
+                  value="renew"
+                  className="ui-popup-item"
+                  disabled={!ch.kickReady}
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  {t("Renovar acceso", "Renew access")}
+                </MenuItem>
+                <MenuItem value="disconnect" className="ui-popup-item">
+                  <Unlink size={15} aria-hidden="true" />
+                  {t("Desconectar", "Disconnect")}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           )}
         </div>
       )}
-      {!ch.kickReady && (
-        <p>
-          {t(
-            "Faltan las credenciales de la app de Kick en el servidor.",
-            "The server needs its Kick application credentials.",
-          )}
-        </p>
+      {intent && (
+        <Modal title={title} close={() => setIntent(null)} dismissible={!busy}>
+          <div className="pad connection-consent">
+            <p>
+              {ch.connected
+                ? t(
+                    `Continúa con la cuenta propietaria de @${ch.name}.`,
+                    `Continue with the broadcaster account for @${ch.name}.`,
+                  )
+                : t(
+                    "Inicia sesión en Kick con la cuenta dueña del canal que quieres vincular.",
+                    "Sign in to Kick with the broadcaster account for the channel you want to link.",
+                  )}
+            </p>
+            <ul>
+              <li>
+                <Check size={15} aria-hidden="true" />
+                {t(
+                  "Consultar el canal y suscribirse a sus eventos.",
+                  "Read channel information and subscribe to its events.",
+                )}
+              </li>
+              {actions && (
+                <li>
+                  <Shield size={15} aria-hidden="true" />
+                  {t(
+                    "Eliminar mensajes, silenciar usuarios y aplicar baneos aprobados.",
+                    "Delete messages, time out users, and apply approved bans.",
+                  )}
+                </li>
+              )}
+            </ul>
+            <p className="connection-note">
+              {t(
+                "Esta autorización por sí sola no inicia la moderación automática.",
+                "This authorization alone does not start automatic moderation.",
+              )}
+            </p>
+          </div>
+          <footer>
+            <Button disabled={busy} onClick={() => setIntent(null)}>
+              {t("Cancelar", "Cancel")}
+            </Button>
+            <Button
+              className="primary"
+              disabled={busy}
+              onClick={() => void authorize()}
+            >
+              {busy
+                ? t("Abriendo Kick…", "Opening Kick…")
+                : t("Continuar a Kick", "Continue to Kick")}
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Button>
+          </footer>
+        </Modal>
       )}
       {confirm && (
         <ConfirmDialog
           title={t("Desconectar Kick", "Disconnect Kick")}
           description={t(
-            "Se revocará el acceso de la aplicación y se cerrarán las suscripciones.",
-            "The app’s access will be revoked and its subscriptions will be closed.",
+            "Se revocará el acceso, se cerrarán las suscripciones y se eliminará el historial de chat de Kick de este espacio.",
+            "Access will be revoked, subscriptions will be closed, and this workspace’s Kick chat history will be removed.",
           )}
           cancelLabel={t("Cancelar", "Cancel")}
           confirmLabel={t("Desconectar y revocar", "Disconnect and revoke")}
@@ -316,7 +552,10 @@ export function Config({ s, t, send, canEdit }: Props) {
             "Could not disconnect Kick. Try again.",
           )}
           close={() => setConfirm(false)}
-          onConfirm={() => send("/disconnect", {})}
+          onConfirm={async () => {
+            await send("/disconnect", {});
+            setNotice(null);
+          }}
           destructive
         />
       )}

@@ -35,7 +35,7 @@ npm ci
 npm run dev
 ```
 
-Abre [El Gato de la W](http://localhost:4317). La instalación local vacía usa PostgreSQL embebido, sin credenciales ni tráfico de chat generado por defecto. Para cambiar el frontend, vuelve a ejecutar `npm run build` y recarga. Para conectar un canal, copia `.env.example` a `.env` y sigue la [guía de instalación](docs/entrega.md).
+Abre [El Gato de la W](http://localhost:4317). La instalación local vacía usa PostgreSQL embebido, sin credenciales ni tráfico de chat generado por defecto. Para cambiar el frontend, vuelve a ejecutar `npm run build` y recarga. Para dar acceso al equipo con WorkOS AuthKit o conectar un canal, copia `.env.example` a `.env` y sigue la [guía de instalación](docs/entrega.md).
 
 | Página           | Ruta              | Qué hace                                                                               |
 | ---------------- | ----------------- | -------------------------------------------------------------------------------------- |

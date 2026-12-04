@@ -33,7 +33,17 @@ CREATE TABLE IF NOT EXISTS scheduler (id text PRIMARY KEY, cooldown bigint NOT N
 INSERT INTO scheduler(id) VALUES ('jev'),('kick'),('queue') ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS optout(channel text REFERENCES channel ON DELETE CASCADE, subject text, PRIMARY KEY(channel,subject));
 CREATE TABLE IF NOT EXISTS login_session(hash text PRIMARY KEY, actor text NOT NULL, memberships jsonb NOT NULL, expiry bigint NOT NULL);
+ALTER TABLE login_session ADD COLUMN IF NOT EXISTS workos_subject text;
+ALTER TABLE login_session ADD COLUMN IF NOT EXISTS workos_email text;
+ALTER TABLE login_session ADD COLUMN IF NOT EXISTS workos_sid text;
+CREATE TABLE IF NOT EXISTS workos_login (
+ state_hash text PRIMARY KEY, browser_hash text NOT NULL, verifier text NOT NULL,
+ return_path text NOT NULL, expiry bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS workos_login_expiry ON workos_login(expiry);
 CREATE TABLE IF NOT EXISTS oauth(state text PRIMARY KEY, session_hash text NOT NULL, channel text NOT NULL, verifier text NOT NULL, scopes text NOT NULL, expiry bigint NOT NULL);
+ALTER TABLE channel ADD COLUMN IF NOT EXISTS kick_connection_version int NOT NULL DEFAULT 0;
+ALTER TABLE oauth ADD COLUMN IF NOT EXISTS kick_connection_version int NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS heartbeat(id text PRIMARY KEY, ts bigint NOT NULL);
 
 

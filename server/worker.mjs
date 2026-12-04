@@ -20,6 +20,7 @@ export async function maintain(db) {
     );
     await tx.query("DELETE FROM reservation WHERE until_ms<$1", [t - 60000]);
     await tx.query("DELETE FROM oauth WHERE expiry<$1", [t]);
+    await tx.query("DELETE FROM workos_login WHERE expiry<$1", [t]);
     await tx.query("DELETE FROM login_session WHERE expiry<$1", [t]);
     await tx.query(
       `UPDATE job j SET content=NULL,author=NULL,reply=NULL,badges=NULL FROM channel c WHERE c.id=j.channel AND (j.content IS NOT NULL OR j.author IS NOT NULL OR j.reply IS NOT NULL OR j.badges IS NOT NULL) AND j.received<$1-(COALESCE((c.settings->>'retention')::int,30)*60000::bigint)`,
