@@ -1,0 +1,89 @@
+{
+  "assumptions": {
+    "bytes_per_token": 4,
+    "provider_ms": 200,
+    "provisional_rps": 80,
+    "provisional_tps": 100000,
+    "reserve": 0.1,
+    "usd_per_million_tokens": 0.042
+  },
+  "results": [
+    {
+      "channels": 1,
+      "messages_per_second": 9.722222222222221,
+      "batch": 3,
+      "requests_per_second": 3.2407407407407405,
+      "illustrative_tokens_per_second": 4460.87962962963,
+      "upper_reservation_tokens_per_second": 19191.666666666664,
+      "required_concurrent_requests": 0.648148148148148,
+      "illustrative_usd_per_hour": 0.674485,
+      "within_assumed_provider_budget": true
+    },
+    {
+      "channels": 1,
+      "messages_per_second": 22.22222222222222,
+      "batch": 6,
+      "requests_per_second": 3.7037037037037037,
+      "illustrative_tokens_per_second": 8859.25925925926,
+      "upper_reservation_tokens_per_second": 38044.444444444445,
+      "required_concurrent_requests": 0.7407407407407408,
+      "illustrative_usd_per_hour": 1.33952,
+      "within_assumed_provider_budget": true
+    },
+    {
+      "channels": 1,
+      "messages_per_second": 25,
+      "batch": 7,
+      "requests_per_second": 3.5714285714285716,
+      "illustrative_tokens_per_second": 9735.714285714286,
+      "upper_reservation_tokens_per_second": 41800,
+      "required_concurrent_requests": 0.7142857142857143,
+      "illustrative_usd_per_hour": 1.4720400000000002,
+      "within_assumed_provider_budget": true
+    },
+    {
+      "channels": 1,
+      "messages_per_second": 100,
+      "batch": 16,
+      "requests_per_second": 6.25,
+      "illustrative_tokens_per_second": 36078.125,
+      "upper_reservation_tokens_per_second": 154712.5,
+      "required_concurrent_requests": 1.25,
+      "illustrative_usd_per_hour": 5.4550125,
+      "within_assumed_provider_budget": true
+    },
+    {
+      "channels": 1,
+      "messages_per_second": 500,
+      "batch": 16,
+      "requests_per_second": 31.25,
+      "illustrative_tokens_per_second": 180390.625,
+      "upper_reservation_tokens_per_second": 773562.5,
+      "required_concurrent_requests": 6.25,
+      "illustrative_usd_per_hour": 27.2750625,
+      "within_assumed_provider_budget": false
+    },
+    {
+      "channels": 100,
+      "messages_per_second": 972.2222222222222,
+      "batch": 3,
+      "requests_per_second": 324.0740740740741,
+      "illustrative_tokens_per_second": 446087.962962963,
+      "upper_reservation_tokens_per_second": 1919166.6666666667,
+      "required_concurrent_requests": 64.81481481481482,
+      "illustrative_usd_per_hour": 67.44850000000001,
+      "within_assumed_provider_budget": false
+    },
+    {
+      "channels": 300,
+      "messages_per_second": 2916.6666666666665,
+      "batch": 3,
+      "requests_per_second": 972.2222222222222,
+      "illustrative_tokens_per_second": 1338263.8888888888,
+      "upper_reservation_tokens_per_second": 5757500,
+      "required_concurrent_requests": 194.44444444444443,
+      "illustrative_usd_per_hour": 202.3455,
+      "within_assumed_provider_budget": false
+    }
+  ]
+}

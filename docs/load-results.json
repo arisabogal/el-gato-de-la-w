@@ -1,0 +1,85 @@
+{
+  "adapter": "PGlite disk + local mock, one worker, single channel",
+  "results": [
+    {
+      "rate": 10,
+      "seconds": 30,
+      "accepted": 300,
+      "rejected": 0,
+      "achieved_ingest_mps": 10,
+      "peak_sampled_queue": 3,
+      "decided": 300,
+      "e2e_p95_ms": 262.05,
+      "e2e_p99_ms": 265.01,
+      "local_inference_p95_ms": 1,
+      "jobs": [
+        {
+          "state": "done",
+          "n": 300
+        }
+      ],
+      "outbound": false,
+      "actual_provider_cost_usd": 0
+    },
+    {
+      "rate": 25,
+      "seconds": 30,
+      "accepted": 750,
+      "rejected": 0,
+      "achieved_ingest_mps": 25,
+      "peak_sampled_queue": 7,
+      "decided": 750,
+      "e2e_p95_ms": 260,
+      "e2e_p99_ms": 263.51,
+      "local_inference_p95_ms": 1,
+      "jobs": [
+        {
+          "state": "done",
+          "n": 750
+        }
+      ],
+      "outbound": false,
+      "actual_provider_cost_usd": 0
+    },
+    {
+      "rate": 100,
+      "seconds": 30,
+      "accepted": 3000,
+      "rejected": 0,
+      "achieved_ingest_mps": 100,
+      "peak_sampled_queue": 17,
+      "decided": 3000,
+      "e2e_p95_ms": 157,
+      "e2e_p99_ms": 168,
+      "local_inference_p95_ms": 2,
+      "jobs": [
+        {
+          "state": "done",
+          "n": 3000
+        }
+      ],
+      "outbound": false,
+      "actual_provider_cost_usd": 0
+    },
+    {
+      "rate": 500,
+      "seconds": 30,
+      "accepted": 15000,
+      "rejected": 0,
+      "achieved_ingest_mps": 499.9,
+      "peak_sampled_queue": 22,
+      "decided": 15000,
+      "e2e_p95_ms": 43,
+      "e2e_p99_ms": 46,
+      "local_inference_p95_ms": 4,
+      "jobs": [
+        {
+          "state": "done",
+          "n": 15000
+        }
+      ],
+      "outbound": false,
+      "actual_provider_cost_usd": 0
+    }
+  ]
+}

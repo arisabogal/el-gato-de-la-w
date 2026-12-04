@@ -1,0 +1,46 @@
+{
+  "name": "el-gato-de-la-w",
+  "description": "Consola de moderación de Kick con reglas en lenguaje natural",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arisabogal/el-gato-de-la-w.git"
+  },
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "build": "next build --webpack",
+    "start": "node --env-file-if-exists=.env server/main.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:e2e": "node tests/browser.mjs",
+    "load": "node scripts/load.mjs",
+    "evaluate": "node scripts/evaluate.mjs",
+    "worker": "node --env-file-if-exists=.env server/worker.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
+    "express": "^5.3.0",
+    "lucide-react": "^1.86.0",
+    "next": "^16.5.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "^5.9.3"
+  }
+}

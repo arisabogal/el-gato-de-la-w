@@ -1,0 +1,524 @@
+[
+  {
+    "name": "individual",
+    "provider": "local-fixture",
+    "primitive": "noul",
+    "messages": 96,
+    "batches": 96,
+    "tokens": 0,
+    "request_bytes": 265512,
+    "illustrative_tokens_at_4_bytes_each": 66378,
+    "illustrative_usd_per_1000": 0.029040375000000004,
+    "cache_hits": 0,
+    "billed_usd": 0,
+    "cost_per_1000_usd": 0,
+    "precision": 0.8461538461538461,
+    "recall": 0.5,
+    "false_positive_rate": 0.07692307692307693,
+    "false_negative_rate": 0.5,
+    "rule_accuracy": 0.7083333333333334,
+    "brier": 0.26018683333333353,
+    "calibration_error": 0.24924999999999994,
+    "mean_latency_ms": 0.04456769791666678,
+    "per_rule": {
+      "none": {
+        "correct": 40,
+        "total": 44
+      },
+      "promo": {
+        "correct": 10,
+        "total": 16
+      },
+      "personal": {
+        "correct": 2,
+        "total": 10
+      },
+      "ex": {
+        "correct": 2,
+        "total": 6
+      },
+      "spoilers": {
+        "correct": 4,
+        "total": 6
+      },
+      "privacy": {
+        "correct": 4,
+        "total": 6
+      },
+      "game": {
+        "correct": 6,
+        "total": 8
+      }
+    },
+    "by_language_and_pattern": {
+      "co": {
+        "correct": 52,
+        "total": 64
+      },
+      "sarcasm": {
+        "correct": 4,
+        "total": 4
+      },
+      "en": {
+        "correct": 4,
+        "total": 8
+      },
+      "injection": {
+        "correct": 4,
+        "total": 4
+      },
+      "obfuscated": {
+        "correct": 0,
+        "total": 4
+      },
+      "context": {
+        "correct": 2,
+        "total": 6
+      },
+      "indirect": {
+        "correct": 0,
+        "total": 2
+      },
+      "emote": {
+        "correct": 4,
+        "total": 4
+      }
+    },
+    "disagreement_with_individual": 0
+  },
+  {
+    "name": "isolated batch",
+    "provider": "local-fixture",
+    "primitive": "noul",
+    "messages": 96,
+    "batches": 12,
+    "tokens": 0,
+    "request_bytes": 147744,
+    "illustrative_tokens_at_4_bytes_each": 36936,
+    "illustrative_usd_per_1000": 0.016159500000000004,
+    "cache_hits": 0,
+    "billed_usd": 0,
+    "cost_per_1000_usd": 0,
+    "precision": 0.8461538461538461,
+    "recall": 0.5,
+    "false_positive_rate": 0.07692307692307693,
+    "false_negative_rate": 0.5,
+    "rule_accuracy": 0.7083333333333334,
+    "brier": 0.26018683333333353,
+    "calibration_error": 0.24924999999999994,
+    "mean_latency_ms": 0.14540966666666696,
+    "per_rule": {
+      "none": {
+        "correct": 40,
+        "total": 44
+      },
+      "promo": {
+        "correct": 10,
+        "total": 16
+      },
+      "personal": {
+        "correct": 2,
+        "total": 10
+      },
+      "ex": {
+        "correct": 2,
+        "total": 6
+      },
+      "spoilers": {
+        "correct": 4,
+        "total": 6
+      },
+      "privacy": {
+        "correct": 4,
+        "total": 6
+      },
+      "game": {
+        "correct": 6,
+        "total": 8
+      }
+    },
+    "by_language_and_pattern": {
+      "co": {
+        "correct": 52,
+        "total": 64
+      },
+      "sarcasm": {
+        "correct": 4,
+        "total": 4
+      },
+      "en": {
+        "correct": 4,
+        "total": 8
+      },
+      "injection": {
+        "correct": 4,
+        "total": 4
+      },
+      "obfuscated": {
+        "correct": 0,
+        "total": 4
+      },
+      "context": {
+        "correct": 2,
+        "total": 6
+      },
+      "indirect": {
+        "correct": 0,
+        "total": 2
+      },
+      "emote": {
+        "correct": 4,
+        "total": 4
+      }
+    },
+    "disagreement_with_individual": 0
+  },
+  {
+    "name": "shared viewer state",
+    "provider": "local-fixture",
+    "primitive": "noul",
+    "messages": 96,
+    "batches": 12,
+    "tokens": 0,
+    "request_bytes": 126972,
+    "illustrative_tokens_at_4_bytes_each": 31743,
+    "illustrative_usd_per_1000": 0.0138875625,
+    "cache_hits": 0,
+    "billed_usd": 0,
+    "cost_per_1000_usd": 0,
+    "precision": 0.8461538461538461,
+    "recall": 0.5,
+    "false_positive_rate": 0.07692307692307693,
+    "false_negative_rate": 0.5,
+    "rule_accuracy": 0.7083333333333334,
+    "brier": 0.26018683333333353,
+    "calibration_error": 0.24924999999999994,
+    "mean_latency_ms": 0.1678403333333319,
+    "per_rule": {
+      "none": {
+        "correct": 40,
+        "total": 44
+      },
+      "promo": {
+        "correct": 10,
+        "total": 16
+      },
+      "personal": {
+        "correct": 2,
+        "total": 10
+      },
+      "ex": {
+        "correct": 2,
+        "total": 6
+      },
+      "spoilers": {
+        "correct": 4,
+        "total": 6
+      },
+      "privacy": {
+        "correct": 4,
+        "total": 6
+      },
+      "game": {
+        "correct": 6,
+        "total": 8
+      }
+    },
+    "by_language_and_pattern": {
+      "co": {
+        "correct": 52,
+        "total": 64
+      },
+      "sarcasm": {
+        "correct": 4,
+        "total": 4
+      },
+      "en": {
+        "correct": 4,
+        "total": 8
+      },
+      "injection": {
+        "correct": 4,
+        "total": 4
+      },
+      "obfuscated": {
+        "correct": 0,
+        "total": 4
+      },
+      "context": {
+        "correct": 2,
+        "total": 6
+      },
+      "indirect": {
+        "correct": 0,
+        "total": 2
+      },
+      "emote": {
+        "correct": 4,
+        "total": 4
+      }
+    },
+    "disagreement_with_individual": 0
+  },
+  {
+    "name": "binary choice",
+    "provider": "local-fixture",
+    "primitive": "choice",
+    "messages": 96,
+    "batches": 12,
+    "tokens": 0,
+    "request_bytes": 184032,
+    "illustrative_tokens_at_4_bytes_each": 46008,
+    "illustrative_usd_per_1000": 0.0201285,
+    "cache_hits": 0,
+    "billed_usd": 0,
+    "cost_per_1000_usd": 0,
+    "precision": 0.8461538461538461,
+    "recall": 0.5,
+    "false_positive_rate": 0.07692307692307693,
+    "false_negative_rate": 0.5,
+    "rule_accuracy": 0.7083333333333334,
+    "brier": 0.26018683333333353,
+    "calibration_error": 0.24924999999999994,
+    "mean_latency_ms": 0.16241683333333512,
+    "per_rule": {
+      "none": {
+        "correct": 40,
+        "total": 44
+      },
+      "promo": {
+        "correct": 10,
+        "total": 16
+      },
+      "personal": {
+        "correct": 2,
+        "total": 10
+      },
+      "ex": {
+        "correct": 2,
+        "total": 6
+      },
+      "spoilers": {
+        "correct": 4,
+        "total": 6
+      },
+      "privacy": {
+        "correct": 4,
+        "total": 6
+      },
+      "game": {
+        "correct": 6,
+        "total": 8
+      }
+    },
+    "by_language_and_pattern": {
+      "co": {
+        "correct": 52,
+        "total": 64
+      },
+      "sarcasm": {
+        "correct": 4,
+        "total": 4
+      },
+      "en": {
+        "correct": 4,
+        "total": 8
+      },
+      "injection": {
+        "correct": 4,
+        "total": 4
+      },
+      "obfuscated": {
+        "correct": 0,
+        "total": 4
+      },
+      "context": {
+        "correct": 2,
+        "total": 6
+      },
+      "indirect": {
+        "correct": 0,
+        "total": 2
+      },
+      "emote": {
+        "correct": 4,
+        "total": 4
+      }
+    },
+    "disagreement_with_individual": 0
+  },
+  {
+    "name": "exact cache",
+    "provider": "local-fixture",
+    "primitive": "noul",
+    "messages": 96,
+    "batches": 6,
+    "tokens": 0,
+    "request_bytes": 73872,
+    "illustrative_tokens_at_4_bytes_each": 18468,
+    "illustrative_usd_per_1000": 0.008079750000000002,
+    "cache_hits": 48,
+    "billed_usd": 0,
+    "cost_per_1000_usd": 0,
+    "precision": 0.8461538461538461,
+    "recall": 0.5,
+    "false_positive_rate": 0.07692307692307693,
+    "false_negative_rate": 0.5,
+    "rule_accuracy": 0.7083333333333334,
+    "brier": 0.26018683333333353,
+    "calibration_error": 0.24924999999999994,
+    "mean_latency_ms": 0.13691650000000286,
+    "per_rule": {
+      "none": {
+        "correct": 40,
+        "total": 44
+      },
+      "promo": {
+        "correct": 10,
+        "total": 16
+      },
+      "personal": {
+        "correct": 2,
+        "total": 10
+      },
+      "ex": {
+        "correct": 2,
+        "total": 6
+      },
+      "spoilers": {
+        "correct": 4,
+        "total": 6
+      },
+      "privacy": {
+        "correct": 4,
+        "total": 6
+      },
+      "game": {
+        "correct": 6,
+        "total": 8
+      }
+    },
+    "by_language_and_pattern": {
+      "co": {
+        "correct": 52,
+        "total": 64
+      },
+      "sarcasm": {
+        "correct": 4,
+        "total": 4
+      },
+      "en": {
+        "correct": 4,
+        "total": 8
+      },
+      "injection": {
+        "correct": 4,
+        "total": 4
+      },
+      "obfuscated": {
+        "correct": 0,
+        "total": 4
+      },
+      "context": {
+        "correct": 2,
+        "total": 6
+      },
+      "indirect": {
+        "correct": 0,
+        "total": 2
+      },
+      "emote": {
+        "correct": 4,
+        "total": 4
+      }
+    },
+    "disagreement_with_individual": 0
+  },
+  {
+    "name": "emote preprocessing",
+    "provider": "local-fixture",
+    "primitive": "noul",
+    "messages": 96,
+    "batches": 12,
+    "tokens": 0,
+    "request_bytes": 142556,
+    "illustrative_tokens_at_4_bytes_each": 35639,
+    "illustrative_usd_per_1000": 0.015592062500000002,
+    "cache_hits": 0,
+    "billed_usd": 0,
+    "cost_per_1000_usd": 0,
+    "precision": 0.8461538461538461,
+    "recall": 0.5,
+    "false_positive_rate": 0.07692307692307693,
+    "false_negative_rate": 0.5,
+    "rule_accuracy": 0.7083333333333334,
+    "brier": 0.26017333333333353,
+    "calibration_error": 0.24999999999999997,
+    "mean_latency_ms": 0.14089583333333286,
+    "per_rule": {
+      "none": {
+        "correct": 40,
+        "total": 44
+      },
+      "promo": {
+        "correct": 10,
+        "total": 16
+      },
+      "personal": {
+        "correct": 2,
+        "total": 10
+      },
+      "ex": {
+        "correct": 2,
+        "total": 6
+      },
+      "spoilers": {
+        "correct": 4,
+        "total": 6
+      },
+      "privacy": {
+        "correct": 4,
+        "total": 6
+      },
+      "game": {
+        "correct": 6,
+        "total": 8
+      }
+    },
+    "by_language_and_pattern": {
+      "co": {
+        "correct": 52,
+        "total": 64
+      },
+      "sarcasm": {
+        "correct": 4,
+        "total": 4
+      },
+      "en": {
+        "correct": 4,
+        "total": 8
+      },
+      "injection": {
+        "correct": 4,
+        "total": 4
+      },
+      "obfuscated": {
+        "correct": 0,
+        "total": 4
+      },
+      "context": {
+        "correct": 2,
+        "total": 6
+      },
+      "indirect": {
+        "correct": 0,
+        "total": 2
+      },
+      "emote": {
+        "correct": 4,
+        "total": 4
+      }
+    },
+    "disagreement_with_individual": 0
+  }
+]
