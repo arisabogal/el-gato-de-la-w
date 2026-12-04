@@ -27,7 +27,7 @@ import {
   State,
   T,
 } from "./types";
-import { ActionBadge, actionIcons } from "./visuals";
+import { ActionBadge, actionIcons, KickIcon } from "./visuals";
 import { Modal, ConfirmDialog } from "./ui/overlays";
 import { SelectField } from "./ui/select";
 import { Button } from "./ui/button";
@@ -363,7 +363,7 @@ export function Config({ s, t, send, canEdit }: Props) {
             rel="noreferrer"
           >
             <span className="connection-mark" aria-hidden="true">
-              K
+              <KickIcon width={16} />
             </span>
             <span>
               <strong>@{ch.name}</strong>
@@ -447,6 +447,7 @@ export function Config({ s, t, send, canEdit }: Props) {
               disabled={!ch.kickReady}
               onClick={() => setIntent(ch.connected ? "moderate" : "link")}
             >
+              {!ch.connected && <KickIcon black />}
               {ch.connected
                 ? t("Autorizar moderación", "Authorize moderation")
                 : t("Conectar Kick", "Connect Kick")}
@@ -530,6 +531,7 @@ export function Config({ s, t, send, canEdit }: Props) {
               disabled={busy}
               onClick={() => void authorize()}
             >
+              <KickIcon black />
               {busy
                 ? t("Abriendo Kick…", "Opening Kick…")
                 : t("Continuar a Kick", "Continue to Kick")}

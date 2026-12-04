@@ -97,29 +97,33 @@ textarea::placeholder {
   font-style: normal;
   margin-top: 4px;
 }
-.workspace {
-  margin-top: 11px;
-}
 .workspace-btn {
   background: #241931;
   border-color: #493959;
 }
 .workspace-btn > svg,
-.workspace-btn small,
-.operator small {
+.operator > svg,
+.operator-role {
   color: var(--muted);
 }
 .channel-icon {
   background: #452d66;
   border-color: #694698;
   color: #ecd9ff;
-  text-shadow: 2px 2px #885ab5;
 }
-.kick-k {
-  color: #b8ef72;
+.channel-icon[data-kick] {
+  background: #293217;
+  border-color: #46532b;
 }
-.workspace-menu {
-  background: #291d36;
+.kick-icon {
+  display: block;
+  flex: none;
+  height: auto;
+}
+button.operator:hover,
+button.operator[data-open] {
+  background: #271e34;
+  border-color: #493959;
 }
 .navlink {
   display: flex;
@@ -152,7 +156,6 @@ textarea::placeholder {
   color: #e2cafa;
 }
 .cap,
-.side-health,
 .crumb,
 .top-tools,
 .time,
@@ -171,6 +174,9 @@ textarea::placeholder {
   background: #2d203d;
   border-color: #543e68;
   color: #e7d5f7;
+}
+.side-health {
+  color: var(--amber);
 }
 .topbar {
   background: #15101d;
@@ -551,8 +557,7 @@ blockquote {
   background: #201629;
   border-color: #694d82;
 }
-.backdrop,
-.overlay-nav {
+.backdrop {
   background: #0b0710bf;
 }
 .switch {
@@ -701,34 +706,24 @@ blockquote {
   }
 }
 
-.stream-toolbar,
-.stream-state {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+.top-tools .stream-control {
+  margin: 0;
+  min-height: 30px;
+  padding: 5px 9px;
+  font-size: 11px;
+  white-space: nowrap;
 }
-.stream-toolbar {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-  min-height: 38px;
+.stream-control-short {
+  display: none;
 }
-.stream-state {
-  font-size: 12px;
-  color: #d9c9e5;
-}
-.stream-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #927ba2;
-}
-.stream-dot.active {
-  background: var(--green);
-}
-.stream-link {
-  color: #ded0ee;
-  text-decoration: none;
+@media (max-width: 480px) {
+  .top-tools:has(.stream-control) > :is(.time, i),
+  .stream-control-label {
+    display: none;
+  }
+  .stream-control-short {
+    display: inline;
+  }
 }
 .compact-title {
   font-size: 22px;
@@ -808,13 +803,12 @@ blockquote {
 }
 .connection-mark {
   display: grid;
+  flex: none;
   place-items: center;
   width: 36px;
   aspect-ratio: 1;
   border-radius: 8px;
-  color: var(--green);
-  background: rgb(212 255 92 / 10%);
-  font-weight: 800;
+  background: rgb(83 252 24 / 9%);
 }
 .connection-steps {
   margin: 12px 0 0;

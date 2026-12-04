@@ -37,6 +37,21 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(base);
   await page.getByRole("heading", { name: "Feed de moderación" }).waitFor();
+  const navigation = page.getByRole("navigation", {
+    name: "Navegación principal",
+  });
+  const sections = ["Moderación", "Revisión", "Reglas", "Configuración"];
+  assert.deepEqual(
+    await navigation.getByRole("link").allTextContents(),
+    sections,
+  );
+  assert.equal(
+    await navigation
+      .getByRole("link", { name: "Revisión", exact: true })
+      .locator("small")
+      .count(),
+    0,
+  );
   const channel = page.getByRole("button", { name: /^Cambiar canal:/ });
   await channel.press("ArrowDown");
   const channelMenu = page.getByRole("menu");
@@ -60,8 +75,8 @@ try {
   await page.getByRole("link", { name: "Reglas", exact: true }).click();
   await page.waitForURL(base + "/reglas/");
   await page.getByRole("button", { name: "Nueva regla" }).click();
-  const editor = page.getByRole("dialog");
-  assert.equal(await editor.locator("textarea").count(), 1);
+  const editor = page.getByRole("dialog", { name: "Nueva regla" });
+  assert.equal(await editor.getByRole("textbox").count(), 1);
   await editor
     .getByRole("textbox", { name: "Regla de moderación" })
     .fill("No permitir spoilers de partidos.");
@@ -87,9 +102,30 @@ try {
     await page.getByRole("heading", { name: "Modo de operación" }).count(),
     0,
   );
-  await page.getByRole("link", { name: /Cola de revisión/ }).click();
+  await page.getByRole("link", { name: "Revisión", exact: true }).click();
   await page.waitForURL(base + "/revision/");
   await page.getByRole("heading", { name: "Pendientes de revisión" }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Exercise the badge without creating chat messages or moderation actions.
+  await page.route("**/api/ch/*/events?*", (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await page.route("**/api/ch/*/state?*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.totals.pending = 2;
+    await route.fulfill({ response, json });
+  });
+  await page.goto(base);
+  await page.getByRole("heading", { name: "Feed de moderación" }).waitFor();
+  assert.equal(await navigation.count(), 0);
+  await page.getByRole("button", { name: "Menú", exact: true }).click();
+  const review = navigation.getByRole("link", {
+    name: "Revisión, 2 pendientes",
+  });
+  await review.waitFor();
+  assert.equal(await review.locator("small").textContent(), "2");
+  assert.equal(await navigation.getByRole("link").count(), sections.length);
   assert.deepEqual(errors, []);
   console.log(
     "PASS browser routes, menus, popover focus, nested Escape, rule editor and Kick configuration.",

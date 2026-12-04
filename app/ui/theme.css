@@ -281,10 +281,6 @@
   min-height: calc(100dvh - 60px);
   padding: 4px;
 }
-.ui-mobile-navigation .operator {
-  margin-bottom: 10px;
-}
-
 .ui-tooltip {
   padding: 5px 8px;
   border-radius: calc(var(--radius) - 3px);
