@@ -18,13 +18,13 @@ El feed muestra nombres de colores, respuestas en contexto y distintivos del cha
 
 Escribe la regla como se la explicarías a tu equipo y elige qué hacer si se incumple.
 
-![Editor de una regla en español con el menú de acciones abierto](docs/capturas/reglas.jpg)
+![Lista de reglas en español con las acciones y el botón Nueva regla](docs/capturas/reglas.jpg)
 
 ### Cola de revisión
 
-Abre una decisión para consultar el mensaje, la regla aplicada y la confianza antes de aprobarla o rechazarla.
+Consulta la regla aplicada y aprueba o rechaza desde la fila del mensaje. Abre el detalle para ver la confianza o verificar un resultado incierto.
 
-![Detalle de una propuesta de baneo pendiente de aprobación](docs/capturas/revision.jpg)
+![Cola de revisión con la regla aplicada y las acciones junto a cada mensaje](docs/capturas/revision.jpg)
 
 ## Abrir el proyecto
 
