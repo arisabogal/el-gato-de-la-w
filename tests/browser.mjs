@@ -45,6 +45,11 @@ try {
     await navigation.getByRole("link").allTextContents(),
     sections,
   );
+  const [sidebarHeading, topbar] = await Promise.all([
+    page.locator(".sidebar-heading").boundingBox(),
+    page.locator(".topbar").boundingBox(),
+  ]);
+  assert.equal(sidebarHeading.height, topbar.height);
   assert.equal(
     await navigation
       .getByRole("link", { name: "Revisión", exact: true })
@@ -120,6 +125,12 @@ try {
   await page.getByRole("heading", { name: "Feed de moderación" }).waitFor();
   assert.equal(await navigation.count(), 0);
   await page.getByRole("button", { name: "Menú", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "El Gato de la W" });
+  await drawer.getByRole("heading", { name: "El Gato de la W" }).waitFor();
+  assert.equal(
+    await drawer.getByRole("button", { name: /Cerrar/ }).isVisible(),
+    true,
+  );
   const review = navigation.getByRole("link", {
     name: "Revisión, 2 pendientes",
   });

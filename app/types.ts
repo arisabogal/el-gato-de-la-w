@@ -23,6 +23,7 @@ export type Decision = {
   reply: string | null;
   action: Action;
   rule: string | null;
+  ruleName?: string | null;
   matched: string[];
   confidence: number;
   status: string;

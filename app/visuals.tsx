@@ -13,12 +13,15 @@ import {
   Timer,
   Trash2,
   Ban,
-  Layers,
   BadgeCheck,
+  CircleAlert,
+  FlaskConical,
   Gift,
   Radio,
+  Reply,
   Shield,
   Star,
+  TriangleAlert,
 } from "lucide-react";
 import {
   State,
@@ -26,11 +29,13 @@ import {
   Lang,
   Action,
   ChatBadge,
+  Decision,
   number,
   clock,
   actionName,
   outcomeName,
   completed,
+  statusName,
 } from "./types";
 export function Mark() {
   return (
@@ -75,20 +80,49 @@ export function CatSignal() {
     </div>
   );
 }
+const chatColors = [
+  "#d3a5ff",
+  "#71d9ee",
+  "#ffb27d",
+  "#9be086",
+  "#f8a4d5",
+  "#8badff",
+  "#f5d26d",
+  "#6eddb5",
+  "#ff9d9e",
+  "#c5d881",
+  "#bcb7ff",
+];
+
+function chatNameHash(name: string) {
+  return Array.from(name.normalize("NFC").toLowerCase()).reduce(
+    (hash, character) => (hash * 33 + character.charCodeAt(0)) >>> 0,
+    5381,
+  );
+}
+
+export function ChatName({
+  name,
+  fallback,
+}: {
+  name: string | null;
+  fallback?: string;
+}) {
+  const color = name
+    ? chatColors[chatNameHash(name) % chatColors.length]
+    : undefined;
+  return <b style={color ? { color } : undefined}>{name || fallback}</b>;
+}
+
 export function Avatar({
   name,
   large = false,
 }: {
-  name: string;
+  name: string | null;
   large?: boolean;
 }) {
-  const n = Array.from(name).reduce(
-      (v, c) => (v * 33 + c.charCodeAt(0)) >>> 0,
-      5381,
-    ),
-    color = ["#b992ff", "#66c7d5", "#e7aa72", "#90bf80", "#d589bc", "#7c9bdf"][
-      n % 6
-    ];
+  const n = chatNameHash(name || "viewer");
+  const color = name ? chatColors[n % chatColors.length] : "#b7a9c5";
   const bits = Array.from(
     { length: 15 },
     (_, i) => (n >> i) & 1 || i === 6 || i === 8,
@@ -192,10 +226,97 @@ export function ActionBadge({
     </span>
   );
 }
-export function ParentQuote({ text, t }: { text: string | null; t: T }) {
+export function DecisionOutcome({
+  decision: { action, status, source },
+  t,
+  compact = false,
+}: {
+  decision: Decision;
+  t: T;
+  compact?: boolean;
+}) {
+  let tone = "quiet";
+  let Icon = actionIcons[action];
+  let label = outcomeName(action, status, t);
+  let detail = actionName(action, t);
+  switch (status) {
+    case "allowed":
+      detail = "";
+      break;
+    case "simulated":
+    case "tested":
+      tone = "simulation";
+      Icon = FlaskConical;
+      label = statusName(status, t);
+      break;
+    case "success":
+      tone = "executed";
+      detail = t("Ejecutado en KICK", "Executed on KICK");
+      break;
+    case "reversed":
+      if (source === "simulation") {
+        tone = "simulation";
+        Icon = FlaskConical;
+        detail = statusName("simulated", t);
+      } else {
+        tone = "executed";
+        detail = t("En KICK", "On KICK");
+      }
+      break;
+    case "review":
+    case "uncertain":
+      tone = "attention";
+      Icon = TriangleAlert;
+      if (action === "review") detail = "";
+      break;
+    case "failed":
+      tone = "error";
+      Icon = CircleAlert;
+      break;
+  }
+
+  if (compact && status === "allowed") return null;
+  return (
+    <span
+      className="feed-outcome"
+      data-tone={tone}
+      data-compact={compact || undefined}
+    >
+      <span className={`action-tag ${action}`}>
+        <Icon size={13} aria-hidden="true" />
+        <span>
+          {label}
+          {compact && detail && (
+            <span className="decision-qualifier">
+              {" · "}
+              {tone === "executed" ? "KICK" : detail}
+            </span>
+          )}
+        </span>
+      </span>
+      {!compact && detail && (
+        <small>
+          {tone === "executed" && <KickIcon width={8} />}
+          {detail}
+        </small>
+      )}
+    </span>
+  );
+}
+
+export function ParentQuote({
+  text,
+  t,
+  compact = false,
+}: {
+  text: string | null;
+  t: T;
+  compact?: boolean;
+}) {
   if (!text) return null;
   return (
-    <div className="parent-quote">
+    <div className="parent-quote" data-compact={compact || undefined}>
+      {compact && <Reply size={13} aria-hidden="true" />}
       <span>{t("En respuesta a", "Replying to")}</span>
       <q>{text}</q>
     </div>
@@ -402,14 +523,6 @@ export function Metrics({ s, t, lang }: { s: State; t: T; lang: Lang }) {
       icon: Timer,
       hint: t("Inferencia", "Inference"),
       color: "purple",
-    },
-    {
-      title: t("Cola de revisión", "Review queue"),
-      v: number(s.totals.pending, lang),
-      unit: "",
-      icon: Layers,
-      hint: t("Pendientes", "Pending"),
-      color: "sky",
     },
   ];
   return (
