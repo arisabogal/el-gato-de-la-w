@@ -10,9 +10,9 @@ Las capturas muestran una sesión de demostración con un canal, mensajes y mét
 
 ### Moderación
 
-El feed muestra las respuestas en contexto, los distintivos del chat y el resultado de cada decisión. Las gráficas resumen la actividad y las infracciones de la sesión.
+El feed muestra nombres de colores, respuestas en contexto y distintivos del chat. Las etiquetas distinguen las decisiones ejecutadas en KICK de las simuladas. La pestaña **Atención** reúne los casos pendientes y las gráficas de actividad quedan debajo del feed.
 
-![Feed de moderación con respuestas, distintivos, resultados y gráficas de actividad](docs/capturas/moderacion.jpg)
+![Feed de moderación con nombres de colores, respuestas, distintivos y decisiones de ejemplo](docs/capturas/moderacion.jpg)
 
 ### Reglas en lenguaje natural
 
@@ -36,6 +36,8 @@ npm run dev
 ```
 
 Abre [El Gato de la W](http://localhost:4317). La instalación local vacía usa PostgreSQL embebido, sin credenciales ni tráfico de chat generado por defecto. Para cambiar el frontend, vuelve a ejecutar `npm run build` y recarga. Para dar acceso al equipo con WorkOS AuthKit o conectar un canal, copia `.env.example` a `.env` y sigue la [guía de instalación](docs/entrega.md).
+
+Para revisar los estados del feed, ejecuta `npm run build` y `npm run preview:feed`. La [vista previa](http://127.0.0.1:4391/) carga 25 mensajes sintéticos reproducibles en memoria, incluidos estados de ejecución, replies, distintivos y contenido retirado por retención. Reinicia la vista previa para restablecer las decisiones.
 
 | Página           | Ruta              | Qué hace                                                                               |
 | ---------------- | ----------------- | -------------------------------------------------------------------------------------- |
