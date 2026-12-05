@@ -15,6 +15,11 @@ import { policies, enqueue } from "./queue.mjs";
 import { presets, synthetic } from "./fixtures.mjs";
 import { mockProvider, plan } from "./inference.mjs";
 import { saveBatch } from "./engine.mjs";
+export const decisionFeedFields = `d.*,j.author,j.content,j.reply,j.badges,
+  (SELECT entry.body->>'name' FROM policy_history h
+   CROSS JOIN LATERAL jsonb_array_elements(h.rules) AS entry(body)
+   WHERE h.channel=d.channel AND h.version=d.version AND entry.body->>'id'=d.rule LIMIT 1) AS "ruleName"`;
+
 export async function createChannel(db, id, name, { seedRules = true } = {}) {
   await db.tx(async (tx) => {
     const result = await one(
@@ -164,12 +169,12 @@ export async function snapshot(db, id, minutes = 15) {
   );
   const recent = await rows(
     db,
-    `SELECT d.*,j.author,j.content,j.reply,j.badges FROM decision d JOIN job j USING(channel,id) WHERE d.channel=$1 AND d.session=$2 AND d.source<>'playground' ORDER BY d.created DESC,d.id LIMIT 80`,
+    `SELECT ${decisionFeedFields} FROM decision d JOIN job j USING(channel,id) WHERE d.channel=$1 AND d.session=$2 AND d.source<>'playground' ORDER BY d.created DESC,d.id LIMIT 80`,
     args,
   );
   const pending = await rows(
     db,
-    `SELECT d.*,j.author,j.content,j.reply,j.badges FROM decision d JOIN job j USING(channel,id) WHERE d.channel=$1 AND d.session=$2 AND d.status IN ('review','uncertain') ORDER BY d.created DESC LIMIT 100`,
+    `SELECT ${decisionFeedFields} FROM decision d JOIN job j USING(channel,id) WHERE d.channel=$1 AND d.session=$2 AND d.status IN ('review','uncertain') ORDER BY d.created DESC LIMIT 100`,
     args,
   );
   const beat = await one(db, "SELECT max(ts) AS latest FROM heartbeat");

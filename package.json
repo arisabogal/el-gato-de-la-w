@@ -15,6 +15,7 @@
     "build": "next build --webpack",
     "start": "node --env-file-if-exists=.env server/main.mjs",
     "dev": "node scripts/dev.mjs",
+    "preview:feed": "node scripts/preview-feed.mjs",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "test:e2e": "node tests/browser.mjs",
     "load": "node scripts/load.mjs",

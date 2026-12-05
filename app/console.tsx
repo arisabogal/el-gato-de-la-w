@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BookOpenCheck,
   Check,
+  ChevronDown,
   ChevronUp,
   ChevronRight,
   ChevronsUpDown,
@@ -25,7 +26,6 @@ import {
 } from "lucide-react";
 import {
   actionName,
-  completed,
   actions,
   clock,
   Decision,
@@ -39,10 +39,11 @@ import {
   T,
 } from "./types";
 import {
-  ActionBadge,
+  DecisionOutcome,
   ParentQuote,
   Avatar,
   ChatBadges,
+  ChatName,
   KickIcon,
   Mark,
   Metrics,
@@ -67,6 +68,11 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
 import { Input } from "@ui-sdk/react/input";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@ui-sdk/react/collapsible";
 import { Button } from "./ui/button";
 import { SelectField } from "./ui/select";
 import { ConfirmDialog, Modal } from "./ui/overlays";
@@ -94,28 +100,81 @@ async function api<R>(path: string, body?: unknown): Promise<R> {
   if (!res.ok) throw Error(data.error || "request_failed");
   return data;
 }
+type ReviewOperation = "approve" | "reject";
+type ReviewDecision = (
+  decision: Decision,
+  operation: ReviewOperation,
+) => void | Promise<unknown>;
+
+function ReviewActions({
+  decision,
+  review,
+  t,
+}: {
+  decision: Decision;
+  review: ReviewDecision;
+  t: T;
+}) {
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  async function submit(operation: ReviewOperation) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      await review(decision, operation);
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+  return (
+    <div className="row-buttons feed-review-actions">
+      <Button
+        size="sm"
+        variant="default"
+        disabled={pending}
+        onClick={() => submit("approve")}
+      >
+        <Check size={14} aria-hidden="true" />
+        {t("Aprobar", "Approve")}
+      </Button>
+      <Button size="sm" disabled={pending} onClick={() => submit("reject")}>
+        {t("Rechazar", "Reject")}
+      </Button>
+    </div>
+  );
+}
+
 function Feed({
   s,
   t,
   select,
+  review,
+  reviewRevision,
   reviewOnly = false,
 }: {
   s: State;
   t: T;
   select: (d: Decision) => void;
+  review?: ReviewDecision;
+  reviewRevision: number;
   reviewOnly?: boolean;
 }) {
   const [action, A] = useState(""),
     [rule, R] = useState(""),
     [min, M] = useState(0),
+    [attentionOnly, setAttentionOnly] = useState(false),
     [frozen, P] = useState<{
-      decisions: Decision[];
+      recent: Decision[];
       receiptIds: Set<string>;
     } | null>(null);
   const [history, Hist] = useState<Decision[] | null>(null),
     [more, More] = useState(false),
     [loading, Busy] = useState(false),
     [failed, Fail] = useState(false);
+  const needsReview = reviewOnly || attentionOnly;
+  const pendingCount = Number(s.totals.pending);
   const scope =
     s.channel.id +
     "|" +
@@ -127,7 +186,7 @@ function Feed({
     "|" +
     min +
     "|" +
-    reviewOnly;
+    (needsReview ? reviewRevision : "chat");
   const latest = useRef(scope);
   latest.current = scope;
   useEffect(() => {
@@ -142,7 +201,7 @@ function Feed({
       action,
       rule,
       min: String(min),
-      review: String(reviewOnly),
+      review: String(needsReview),
     });
     const end = history?.at(-1);
     if (end) {
@@ -163,9 +222,9 @@ function Feed({
       Busy(false);
     }
   }
-  const decisions = reviewOnly ? s.pending : s.recent;
+  const decisions = needsReview ? s.pending : (frozen?.recent ?? s.recent);
   const receipts = !reviewOnly && s.receipt.enabled ? s.receipt.messages : [];
-  const list = (history || frozen?.decisions || decisions).filter(
+  const list = (history || decisions).filter(
     (d) =>
       (!action || d.action === action) &&
       (!rule || d.rule === rule) &&
@@ -177,7 +236,7 @@ function Feed({
     decision,
   }));
   const receiptRows =
-    history || action || rule || min
+    history || needsReview || action || rule || min
       ? []
       : frozen
         ? receipts.filter(({ id }) => frozen.receiptIds.has(id))
@@ -194,150 +253,176 @@ function Feed({
   const unset = ":all";
   return (
     <Card className="feed">
-      <div className="panel-head">
-        <div className="panel-title">
-          <MessageSquare size={17} />
-          <h2>
-            {reviewOnly
-              ? t("Pendientes de revisión", "Awaiting review")
-              : t("Feed de moderación", "Moderation feed")}
-          </h2>
-          {!frozen && !history && <span className="pulse-dot" />}
+      <div className="feed-head">
+        <div className="panel-head">
+          <div className="panel-title">
+            <MessageSquare size={17} />
+            <h2>
+              {reviewOnly
+                ? t("Pendientes de revisión", "Awaiting review")
+                : t("Feed de moderación", "Moderation feed")}
+            </h2>
+            {!needsReview && !frozen && !history && (
+              <span className="pulse-dot" />
+            )}
+          </div>
+          {!reviewOnly && (
+            <div
+              className="feed-modes"
+              role="group"
+              aria-label={t("Vista del feed", "Feed view")}
+            >
+              <Button
+                className="small"
+                aria-pressed={!attentionOnly}
+                onClick={() => setAttentionOnly(false)}
+              >
+                {t("Chat", "Chat")}
+              </Button>
+              <Button
+                className="small"
+                aria-pressed={attentionOnly}
+                onClick={() => setAttentionOnly(true)}
+              >
+                {t("Atención", "Attention")}
+                {pendingCount > 0 && <b>{pendingCount}</b>}
+              </Button>
+            </div>
+          )}
+          <div className="row-buttons feed-tools">
+            <Popover>
+              <PopoverTrigger
+                className={"small " + (filterCount ? "selected" : "")}
+              >
+                <ListFilter size={14} aria-hidden="true" />
+                {t("Filtros", "Filters")}
+                {filterCount > 0 && (
+                  <span className="filter-count">{filterCount}</span>
+                )}
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                sideOffset={7}
+                className="ui-popup ui-filter-popover"
+              >
+                <PopoverTitle>
+                  {t("Filtros del chat", "Chat filters")}
+                </PopoverTitle>
+                <div className="ui-filter-fields">
+                  <div>
+                    <span>{t("Acción", "Action")}</span>
+                    <SelectField
+                      label={t("Filtrar por acción", "Filter by action")}
+                      value={action || unset}
+                      options={[
+                        {
+                          value: unset,
+                          label: t("Todas las acciones", "All actions"),
+                        },
+                        ...actions.map((value) => ({
+                          value,
+                          label: actionName(value, t),
+                        })),
+                      ]}
+                      onChange={(value) => A(value === unset ? "" : value)}
+                    />
+                  </div>
+                  <div>
+                    <span>{t("Regla", "Policy")}</span>
+                    <SelectField
+                      label={t("Filtrar por regla", "Filter by policy")}
+                      value={rule || unset}
+                      options={[
+                        {
+                          value: unset,
+                          label: t("Todas las reglas", "All rules"),
+                        },
+                        ...s.rules.map(({ id, name }) => ({
+                          value: id,
+                          label: name,
+                        })),
+                      ]}
+                      onChange={(value) => R(value === unset ? "" : value)}
+                    />
+                  </div>
+                  <div>
+                    <span>{t("Confianza", "Confidence")}</span>
+                    <SelectField
+                      label={t("Filtrar por confianza", "Filter by confidence")}
+                      value={String(min)}
+                      options={[
+                        {
+                          value: "0",
+                          label: t("Cualquier confianza", "Any confidence"),
+                        },
+                        { value: "0.95", label: "≥ 95%" },
+                        { value: "0.98", label: "≥ 98%" },
+                      ]}
+                      onChange={(value) => M(Number(value))}
+                    />
+                  </div>
+                </div>
+                <div className="ui-filter-actions">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!filterCount}
+                    onClick={() => {
+                      A("");
+                      R("");
+                      M(0);
+                    }}
+                  >
+                    {t("Limpiar filtros", "Clear filters")}
+                  </Button>
+                  <PopoverClose className="small">
+                    {t("Listo", "Done")}
+                  </PopoverClose>
+                </div>
+              </PopoverContent>
+            </Popover>
+            {!needsReview && (
+              <Button
+                className="small icon-btn"
+                aria-label={
+                  frozen
+                    ? t("Reanudar feed", "Resume feed")
+                    : t("Pausar feed", "Pause feed")
+                }
+                onClick={() =>
+                  P(
+                    frozen
+                      ? null
+                      : {
+                          recent: s.recent,
+                          receiptIds: new Set(receipts.map(({ id }) => id)),
+                        },
+                  )
+                }
+              >
+                {frozen ? <Play size={13} /> : <Pause size={13} />}
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="row-buttons">
-          <Popover>
-            <PopoverTrigger
-              className={"small " + (filterCount ? "selected" : "")}
-            >
-              <ListFilter size={14} aria-hidden="true" />
-              {t("Filtros", "Filters")}
-              {filterCount > 0 && (
-                <span className="filter-count">{filterCount}</span>
-              )}
-            </PopoverTrigger>
-            <PopoverContent
-              align="end"
-              sideOffset={7}
-              className="ui-popup ui-filter-popover"
-            >
-              <PopoverTitle>
-                {t("Filtros del chat", "Chat filters")}
-              </PopoverTitle>
-              <div className="ui-filter-fields">
-                <div>
-                  <span>{t("Acción", "Action")}</span>
-                  <SelectField
-                    label={t("Filtrar por acción", "Filter by action")}
-                    value={action || unset}
-                    options={[
-                      {
-                        value: unset,
-                        label: t("Todas las acciones", "All actions"),
-                      },
-                      ...actions.map((value) => ({
-                        value,
-                        label: actionName(value, t),
-                      })),
-                    ]}
-                    onChange={(value) => A(value === unset ? "" : value)}
-                  />
-                </div>
-                <div>
-                  <span>{t("Regla", "Policy")}</span>
-                  <SelectField
-                    label={t("Filtrar por regla", "Filter by policy")}
-                    value={rule || unset}
-                    options={[
-                      {
-                        value: unset,
-                        label: t("Todas las reglas", "All rules"),
-                      },
-                      ...s.rules.map(({ id, name }) => ({
-                        value: id,
-                        label: name,
-                      })),
-                    ]}
-                    onChange={(value) => R(value === unset ? "" : value)}
-                  />
-                </div>
-                <div>
-                  <span>{t("Confianza", "Confidence")}</span>
-                  <SelectField
-                    label={t("Filtrar por confianza", "Filter by confidence")}
-                    value={String(min)}
-                    options={[
-                      {
-                        value: "0",
-                        label: t("Cualquier confianza", "Any confidence"),
-                      },
-                      { value: "0.95", label: "≥ 95%" },
-                      { value: "0.98", label: "≥ 98%" },
-                    ]}
-                    onChange={(value) => M(Number(value))}
-                  />
-                </div>
-              </div>
-              <div className="ui-filter-actions">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={!filterCount}
-                  onClick={() => {
-                    A("");
-                    R("");
-                    M(0);
-                  }}
-                >
-                  {t("Limpiar filtros", "Clear filters")}
-                </Button>
-                <PopoverClose className="small">
-                  {t("Listo", "Done")}
-                </PopoverClose>
-              </div>
-            </PopoverContent>
-          </Popover>
-          <Button
-            className="small icon-btn"
-            aria-label={
-              frozen
-                ? t("Reanudar feed", "Resume feed")
-                : t("Pausar feed", "Pause feed")
-            }
-            onClick={() =>
-              P(
-                frozen
-                  ? null
-                  : {
-                      decisions,
-                      receiptIds: new Set(receipts.map(({ id }) => id)),
-                    },
-              )
-            }
-          >
-            {frozen ? <Play size={13} /> : <Pause size={13} />}
-          </Button>
+        <div className="feed-columns cap" aria-hidden="true">
+          <span>{t("MENSAJE", "MESSAGE")}</span>
+          <span>{t("DECISIÓN", "DECISION")}</span>
         </div>
       </div>
-      {!reviewOnly && (s.receipt.active || receipts.length > 0) && (
+      {!needsReview && s.receipt.active && (
         <div className="feed-receipt-status" role="status">
-          {s.receipt.active
-            ? t(
-                "Prueba de Kick · Recepción sin IA ni sanciones",
-                "Kick test · Receiving without AI or sanctions",
-              )
-            : t("Prueba de Kick finalizada", "Kick test ended")}
+          {t(
+            "Prueba de Kick · Recepción sin IA ni sanciones",
+            "Kick test · Receiving without AI or sanctions",
+          )}
           {` · ${receipts.length}/${s.receipt.limit} `}
           {t("recibidos", "received")}
           {frozen && ` · ${t("Feed en pausa", "Feed paused")}`}
         </div>
       )}
-      <div className="feed-columns cap">
-        <span>{t("HORA", "TIME")}</span>
-        <span>{t("MENSAJE", "MESSAGE")}</span>
-        <span>{t("DECISIÓN", "DECISION")}</span>
-      </div>
       {rows
-        .slice(0, history ? rows.length : reviewOnly ? 100 : 25)
+        .slice(0, history ? rows.length : needsReview ? 100 : 25)
         .map((row) => {
           if (row.kind === "receipt") {
             const { message } = row;
@@ -346,63 +431,87 @@ function Feed({
                 key={`receipt:${message.id}`}
                 className="feed-row receipt-row"
               >
-                <time>{clock(message.received)}</time>
                 <div className="chat-content">
                   <div className="userline">
-                    <Avatar name={s.channel.name} />
-                    <b>{s.channel.name}</b>
+                    <ChatName name={s.channel.name} />
                     <ChatBadges badges={message.badges} t={t} />
+                    <time>{clock(message.received)}</time>
                   </div>
-                  <span>{message.content}</span>
+                  <p className="chat-message">{message.content}</p>
                 </div>
-                <span className="feed-outcome">
+                <span className="feed-outcome" data-compact>
                   <span className="action-tag receipt">
-                    <Radio size={12} />
-                    {t("Recibido", "Received")}
+                    <Radio size={12} aria-hidden="true" />
+                    <span>
+                      {t("Recibido · Sin evaluar", "Received · Unevaluated")}
+                    </span>
                   </span>
-                  <small>{t("Kick · Sin evaluar", "Kick · Unevaluated")}</small>
                 </span>
               </div>
             );
           }
           const d = row.decision;
+          const author = d.author || t("Espectador", "Viewer");
+          const time = clock(d.created);
+          const ruleName =
+            d.ruleName ||
+            (d.version === s.channel.version
+              ? s.rules.find(({ id }) => id === d.rule)?.name
+              : undefined);
           return (
-            <div key={d.id} className="feed-row decision-row">
+            <div
+              key={d.id}
+              className="feed-row decision-row"
+              data-attention={needsReview || undefined}
+            >
               <Button
                 type="button"
                 className="feed-open"
                 aria-label={t(
-                  "Ver detalle del mensaje",
-                  "View message details",
+                  `Ver mensaje de ${author} a las ${time}`,
+                  `View message from ${author} at ${time}`,
                 )}
                 onClick={() => select(d)}
               />
-              <time>{clock(d.created)}</time>
               <div className="chat-content">
                 <div className="userline">
-                  <Avatar name={d.author || "viewer"} />
-                  <b>{d.author || t("Espectador", "Viewer")}</b>
+                  <ChatName name={d.author} fallback={author} />
                   <ChatBadges badges={d.badges} t={t} />
+                  <time>{time}</time>
                 </div>
-                <ParentQuote text={d.reply} t={t} />
-                <span>
+                <ParentQuote text={d.reply} t={t} compact />
+                <p
+                  className="chat-message"
+                  data-removed={d.content === null || undefined}
+                >
                   {d.content ??
                     t(
                       "Texto eliminado por retención",
                       "Text removed by retention",
                     )}
-                </span>
-              </div>
-              <span className="feed-outcome">
-                <ActionBadge action={d.action} status={d.status} t={t} />
-                {d.status !== "allowed" && (
-                  <small>
-                    {completed(d.status)
-                      ? statusName(d.status, t)
-                      : actionName(d.action, t)}
-                  </small>
+                </p>
+                {needsReview && (
+                  <div className="feed-review-context">
+                    <span>{t("Regla", "Rule")}</span>
+                    {" · "}
+                    {ruleName ||
+                      (d.rule
+                        ? t("Regla no disponible", "Rule unavailable")
+                        : t("Sin regla específica", "No specific rule"))}
+                  </div>
                 )}
-              </span>
+              </div>
+              <DecisionOutcome decision={d} t={t} compact />
+              {needsReview && review && d.status === "review" && (
+                <ReviewActions decision={d} review={review} t={t} />
+              )}
+              {needsReview && review && d.status === "uncertain" && (
+                <div className="feed-review-actions">
+                  <Button size="sm" onClick={() => select(d)}>
+                    {t("Verificar resultado", "Verify outcome")}
+                  </Button>
+                </div>
+              )}
             </div>
           );
         })}
@@ -461,7 +570,11 @@ export default function Console({ view }: { view: View }) {
     } | null>(null),
     [key, K] = useState(""),
     [drawer, D] = useState<Decision | null>(null),
-    [confirmBan, setConfirmBan] = useState(false),
+    [confirmBan, setConfirmBan] = useState<{
+      channel: string;
+      decision: Decision;
+    } | null>(null),
+    [reviewRevision, setReviewRevision] = useState(0),
     [halt, H] = useState(false),
     [activating, setActivating] = useState(false),
     [menu, U] = useState(false),
@@ -641,15 +754,27 @@ export default function Console({ view }: { view: View }) {
       valid = false;
     };
   }, [drawer, channel]);
-  const act = async (op: string, propagateError = false) => {
-    if (!drawer) return;
+  const act = async (
+    decision: Decision,
+    op: string,
+    propagateError = false,
+  ) => {
     try {
-      await send("/decision", { id: drawer.id, op });
-      setConfirmBan(false);
-      D(null);
+      await send("/decision", { id: decision.id, op });
+      if (current.current !== channel) return;
+      if (["approve", "reject", "confirmed", "absent"].includes(op))
+        setReviewRevision((revision) => revision + 1);
+      D((open) => (open?.id === decision.id ? null : open));
     } catch (error) {
       if (propagateError) throw error;
     }
+  };
+  const requestReview: ReviewDecision = (decision, operation) => {
+    if (operation === "approve" && decision.action === "ban") {
+      setConfirmBan({ channel, decision });
+      return;
+    }
+    return act(decision, operation);
   };
   if (!s || !session)
     return (
@@ -717,6 +842,8 @@ export default function Console({ view }: { view: View }) {
     idx = views.indexOf(view);
   const armed = ch.mode === "autonomous";
   const canEdit = role === "owner";
+  const canModerate =
+    channel === ch.id && (role === "owner" || role === "moderator");
   const canActivate =
     canEdit && ch.connected && ch.approved && ch.kickModeration && !armed;
   const canStop = armed && (canEdit || (!ch.stopped && role === "moderator"));
@@ -795,14 +922,16 @@ export default function Console({ view }: { view: View }) {
       </Link>
     );
   }
+  const brand = (
+    <span className="brand">
+      <Mark />
+      <span className="wordmark">
+        El Gato <em>de la W</em>
+      </span>
+    </span>
+  );
   const navigation = (
     <>
-      <div className="brand">
-        <Mark />
-        <b className="wordmark">
-          El Gato <em>de la W</em>
-        </b>
-      </div>
       <div className="workspace">
         {session.channels.length > 1 ? (
           <Menu
@@ -815,6 +944,7 @@ export default function Console({ view }: { view: View }) {
                 localStorage.setItem("gato-channel", id);
                 C(id);
                 D(null);
+                setConfirmBan(null);
                 E("");
                 U(false);
               }
@@ -906,9 +1036,12 @@ export default function Console({ view }: { view: View }) {
   );
   return (
     <div className="shell">
-      <aside className="sidebar">{navigation}</aside>
+      <aside className="sidebar">
+        <div className="sidebar-heading">{brand}</div>
+        {navigation}
+      </aside>
       {menu && (
-        <Modal title={t("Menú", "Menu")} close={() => U(false)} side="start">
+        <Modal title={brand} close={() => U(false)} side="start">
           <div className="ui-mobile-navigation">{navigation}</div>
         </Modal>
       )}
@@ -1008,13 +1141,21 @@ export default function Console({ view }: { view: View }) {
             </div>
           )}
           {view === "live" && (
-            <>
-              <Metrics s={s} t={t} lang={lang} />
-              <div className="dashboard-grid">
-                <div className="left-stack">
-                  <Feed key={ch.id} s={s} t={t} select={D} />
-                </div>
-                <div className="right-stack moderation-charts">
+            <div className="moderation-layout">
+              <Feed
+                key={ch.id}
+                s={s}
+                t={t}
+                select={D}
+                review={canModerate ? requestReview : undefined}
+                reviewRevision={reviewRevision}
+              />
+              <section
+                className="moderation-summary"
+                aria-label={t("Estadísticas del chat", "Chat statistics")}
+              >
+                <Metrics s={s} t={t} lang={lang} />
+                <div className="moderation-charts">
                   <Chart
                     s={s}
                     range={range}
@@ -1024,11 +1165,19 @@ export default function Console({ view }: { view: View }) {
                   />
                   <Distribution s={s} t={t} lang={lang} />
                 </div>
-              </div>
-            </>
+              </section>
+            </div>
           )}
           {view === "review" && (
-            <Feed key={ch.id} s={s} t={t} select={D} reviewOnly />
+            <Feed
+              key={ch.id}
+              s={s}
+              t={t}
+              select={D}
+              review={canModerate ? requestReview : undefined}
+              reviewRevision={reviewRevision}
+              reviewOnly
+            />
           )}
           {view === "rules" && (
             <Rules key={ch.id} s={s} t={t} send={send} canEdit={canEdit} />
@@ -1052,21 +1201,24 @@ export default function Console({ view }: { view: View }) {
         <Modal
           title={t("Detalle de la decisión", "Decision details")}
           close={() => {
-            setConfirmBan(false);
+            setConfirmBan(null);
             D(null);
           }}
           side="end"
         >
           <div className="pad">
             <div className="userline">
-              <Avatar name={drawer.author || "viewer"} />
-              <b>{drawer.author || t("Espectador", "Viewer")}</b>
+              <Avatar name={drawer.author} />
+              <ChatName
+                name={drawer.author}
+                fallback={t("Espectador", "Viewer")}
+              />
               <ChatBadges badges={drawer.badges} t={t} />
               <time>{clock(drawer.created)}</time>
             </div>
             <ParentQuote text={drawer.reply} t={t} />
             <blockquote>{drawer.content || "—"}</blockquote>
-            <ActionBadge action={drawer.action} status={drawer.status} t={t} />
+            <DecisionOutcome decision={drawer} t={t} />
             <dl>
               {[
                 [t("Estado", "Status"), statusName(drawer.status, t)],
@@ -1082,37 +1234,15 @@ export default function Console({ view }: { view: View }) {
                 ],
                 [
                   t("Regla", "Rule"),
-                  batch?.ruleDetail?.name || drawer.rule || "—",
+                  batch?.ruleDetail?.name ||
+                    drawer.ruleName ||
+                    drawer.rule ||
+                    "—",
                 ],
                 [
                   t("Confianza", "Confidence"),
                   (drawer.confidence * 100).toFixed(1) + "%",
                 ],
-                [t("Política", "Policy"), "v" + drawer.version],
-                [t("Modelo", "Model"), drawer.model],
-                [
-                  t("Inferencia / total", "Inference / total"),
-                  drawer.latency + " / " + drawer.elapsed + " ms",
-                ],
-                [
-                  t("Costo asignado", "Allocated cost"),
-                  "USD " + Number(drawer.cost).toFixed(8),
-                ],
-                ...(batch
-                  ? [
-                      [
-                        t(
-                          "Lote · mensajes / tokens",
-                          "Batch · messages / tokens",
-                        ),
-                        batch.count + " / " + batch.tokens,
-                      ],
-                      [
-                        t("Costo del lote", "Batch cost"),
-                        "USD " + Number(batch.cost).toFixed(8),
-                      ],
-                    ]
-                  : []),
               ].map(([k, v]) => (
                 <div className="dl-pair" key={k}>
                   <dt>{k}</dt>
@@ -1129,67 +1259,107 @@ export default function Console({ view }: { view: View }) {
                 )}
               </div>
             )}
-            <div className="row-buttons wrap">
-              {drawer.status === "uncertain" && (
-                <>
-                  <Button onClick={() => act("confirmed")}>
-                    {t("Operación confirmada", "Confirmed applied")}
-                  </Button>
-                  <Button onClick={() => act("absent")}>
-                    {t("Sin efecto", "Confirmed absent")}
-                  </Button>
-                </>
-              )}
-              {drawer.status === "review" && (
-                <>
-                  <Button
-                    variant="default"
-                    onClick={() => {
-                      if (drawer.action === "ban" && drawer.source === "live")
-                        setConfirmBan(true);
-                      else return act("approve");
-                    }}
-                  >
-                    <Check size={14} />
-                    {t("Aprobar", "Approve")}
-                  </Button>
-                  <Button onClick={() => act("reject")}>
-                    {t("Rechazar", "Reject")}
-                  </Button>
-                </>
-              )}
-              {["timeout", "ban"].includes(drawer.action) &&
-                ["simulated", "success"].includes(drawer.status) && (
-                  <Button onClick={() => act("reverse")}>
-                    {t("Revertir sanción", "Reverse sanction")}
-                  </Button>
+            {canModerate && (
+              <div className="row-buttons wrap">
+                {drawer.status === "uncertain" && (
+                  <>
+                    <Button onClick={() => act(drawer, "confirmed")}>
+                      {t("Operación confirmada", "Confirmed applied")}
+                    </Button>
+                    <Button onClick={() => act(drawer, "absent")}>
+                      {t("Sin efecto", "Confirmed absent")}
+                    </Button>
+                  </>
                 )}
-              <Button
-                disabled={drawer.feedback === "incorrect"}
-                onClick={() => act("incorrect")}
-              >
-                <Flag size={13} />
-                {t("Falso positivo", "False positive")}
-              </Button>
-            </div>
+                {drawer.status === "review" && (
+                  <ReviewActions
+                    decision={drawer}
+                    review={requestReview}
+                    t={t}
+                  />
+                )}
+                {["timeout", "ban"].includes(drawer.action) &&
+                  ["simulated", "success"].includes(drawer.status) && (
+                    <Button onClick={() => act(drawer, "reverse")}>
+                      {t("Revertir sanción", "Reverse sanction")}
+                    </Button>
+                  )}
+                <Button
+                  disabled={drawer.feedback === "incorrect"}
+                  onClick={() => act(drawer, "incorrect")}
+                >
+                  <Flag size={13} />
+                  {t("Falso positivo", "False positive")}
+                </Button>
+              </div>
+            )}
+            <Collapsible className="decision-technical">
+              <CollapsibleTrigger className="small">
+                {t("Detalle técnico", "Technical details")}
+                <ChevronDown size={14} aria-hidden="true" />
+              </CollapsibleTrigger>
+              <CollapsiblePanel>
+                <dl>
+                  {[
+                    [t("Política", "Policy"), "v" + drawer.version],
+                    [t("Modelo", "Model"), drawer.model],
+                    [
+                      t("Inferencia / total", "Inference / total"),
+                      drawer.latency + " / " + drawer.elapsed + " ms",
+                    ],
+                    [
+                      t("Costo asignado", "Allocated cost"),
+                      "USD " + Number(drawer.cost).toFixed(8),
+                    ],
+                    ...(batch
+                      ? [
+                          [
+                            t(
+                              "Lote · mensajes / tokens",
+                              "Batch · messages / tokens",
+                            ),
+                            batch.count + " / " + batch.tokens,
+                          ],
+                          [
+                            t("Costo del lote", "Batch cost"),
+                            "USD " + Number(batch.cost).toFixed(8),
+                          ],
+                        ]
+                      : []),
+                  ].map(([name, value]) => (
+                    <div className="dl-pair" key={name}>
+                      <dt>{name}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </CollapsiblePanel>
+            </Collapsible>
           </div>
         </Modal>
       )}
-      {drawer && confirmBan && (
+      {confirmBan?.channel === channel && canModerate && (
         <ConfirmDialog
           title={t("¿Aprobar el baneo permanente?", "Approve permanent ban?")}
-          description={t(
-            "Se autorizará un baneo permanente en Kick para el usuario de este mensaje.",
-            "A permanent Kick ban will be authorized for the sender of this message.",
-          )}
+          description={
+            confirmBan.decision.source === "simulation"
+              ? t(
+                  "Se registrará un baneo simulado para este mensaje.",
+                  "A simulated ban will be recorded for this message.",
+                )
+              : t(
+                  "Se autorizará un baneo permanente en KICK para el usuario de este mensaje.",
+                  "A permanent KICK ban will be authorized for the sender of this message.",
+                )
+          }
           cancelLabel={t("Cancelar", "Cancel")}
           confirmLabel={t("Aprobar baneo", "Approve ban")}
           errorLabel={t(
             "No se pudo aprobar el baneo. Revisa el estado de la decisión.",
             "Could not approve the ban. Check the decision status.",
           )}
-          close={() => setConfirmBan(false)}
-          onConfirm={() => act("approve", true)}
+          close={() => setConfirmBan(null)}
+          onConfirm={() => act(confirmBan.decision, "approve", true)}
           destructive
         />
       )}

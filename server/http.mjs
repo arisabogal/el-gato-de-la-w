@@ -28,7 +28,7 @@ import {
 } from "./kick.mjs";
 import { review } from "./engine.mjs";
 import { streams } from "./stream.mjs";
-import { snapshot } from "./studio.mjs";
+import { decisionFeedFields, snapshot } from "./studio.mjs";
 import { workosCallbackPath, workosIdentity } from "./workos.mjs";
 const loopback = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const workosCookie = "gato_workos_flow";
@@ -456,7 +456,7 @@ export function application(db, { identity = workosIdentity() } = {}) {
       .parse(req.query);
     const values = await rows(
       db,
-      `SELECT d.*,j.author,j.content,j.reply,j.badges FROM decision d JOIN job j USING(channel,id) WHERE d.channel=$1 AND d.session=$2 AND d.source<>'playground'
+      `SELECT ${decisionFeedFields} FROM decision d JOIN job j USING(channel,id) WHERE d.channel=$1 AND d.session=$2 AND d.source<>'playground'
  AND ($3='' OR d.action=$3) AND ($4='' OR d.rule=$4) AND d.confidence>=$5 AND (NOT $6::boolean OR d.status IN ('review','uncertain'))
  AND (d.created,d.id)<($7::bigint,$8::text) ORDER BY d.created DESC,d.id DESC LIMIT 51`,
       [

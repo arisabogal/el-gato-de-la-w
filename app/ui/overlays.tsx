@@ -25,7 +25,7 @@ export function Modal({
   side,
   dismissible = true,
 }: {
-  title: string;
+  title: ReactNode;
   close: () => void;
   children: ReactNode;
   side?: "start" | "end";

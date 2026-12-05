@@ -273,13 +273,25 @@
 }
 [data-slot="dialog-content"].ui-dialog[data-side-panel="start"] {
   width: min(272px, 89vw);
+  display: flex;
+  flex-direction: column;
+  background: #15101d;
+}
+.ui-dialog[data-side-panel="start"] > header {
+  flex: none;
+  height: var(--navigation-header-height, 58px);
+  padding: 0 13px;
+  background: inherit;
+}
+.ui-dialog[data-side-panel="start"] > header .brand {
+  padding: 0;
 }
 .ui-mobile-navigation {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-direction: column;
-  min-height: calc(100dvh - 60px);
-  padding: 4px;
+  min-height: 0;
+  overflow-y: auto;
 }
 .ui-tooltip {
   padding: 5px 8px;
@@ -293,11 +305,6 @@
   white-space: normal;
 }
 
-@media (max-width: 760px) {
-  .sidebar {
-    visibility: hidden;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .ui-popup,
   .ui-overlay,
